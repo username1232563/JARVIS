@@ -26,7 +26,10 @@ This roadmap is ordered by dependency and safety.
 - [x] Structured built-in skill registry with declared permission scopes
 - [x] Audit log for skill actions and permission changes
 - [x] Safe file browser limited to a dedicated JARVIS workspace
-- [ ] Voice input/output with clear microphone and recording indicators
+- [ ] Voice Engine: push-to-talk, local STT/TTS, interruptible speech and visible microphone state
+- [ ] Optional wake word with local processing and explicit opt-in
+- [ ] In-app Model Manager for chat, STT, TTS, VAD and optional vision models
+- [ ] Optional isolated VoiceStudio engine integration after licence/API review
 - [ ] Browser automation in an isolated browser profile, with approval before submissions
 - [ ] Official OAuth integrations for email/calendar/Discord
 - [ ] Windows desktop shell (Electron), local UI serving and controlled backend lifecycle
