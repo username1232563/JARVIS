@@ -75,7 +75,7 @@ def search_text_files(query: str) -> list[dict]:
         raise ValueError("Søket må være mellom 1 og 100 tegn.")
     needle = query.strip().casefold()
     matches = []
-    for item in sorted(workspace_path().iterdir(), key=lambda entry: entry.name.lower()):
+    for item in sorted(workspace_path().iterdir(), key=lambda entry: entry.name.lower())[:100]:
         if item.is_symlink() or not item.is_file() or item.suffix.lower() != ".txt":
             continue
         try:
