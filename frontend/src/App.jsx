@@ -62,6 +62,13 @@ export default function App() {
   const [fileDraft, setFileDraft] = useState("");
   const [fileStatus, setFileStatus] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
+  const [showVoice, setShowVoice] = useState(false);
+  const [voices, setVoices] = useState([]);
+  const [selectedVoice, setSelectedVoice] = useState("");
+  const [voiceStatusMessage, setVoiceStatusMessage] = useState("");
+  const [memorySearchQuery, setMemorySearchQuery] = useState("");
+  const [extensionCatalog, setExtensionCatalog] = useState([]);
+  const [runningModels, setRunningModels] = useState([]);
 
   async function refreshModels() {
     try {
@@ -71,10 +78,44 @@ export default function App() {
       setModels(data.models || []);
       setActiveModel(data.active_model || "Ukjent");
       setStatus("Ollama tilkoblet");
-    } catch { setStatus("Ollama er ikke tilgjengelig"); setModels([]); }
+      fetch(API + "/api/models/runtime").then((response) => response.ok ? response.json() : null).then((data) => { if (data) setRunningModels(data.running || []); }).catch(() => setRunningModels([]));
+    } catch { setStatus("Ollama er ikke tilgjengelig"); setModels([]); setRunningModels([]); }
   }
 
-  useEffect(() => { refreshModels(); loadMemory(); loadTasks(); }, []);
+  async function loadVoices() {
+    try {
+      const response = await fetch(API + "/api/voice/voices");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke hente stemmer");
+      setVoices(data.voices || []);
+      setVoiceStatusMessage((data.voices || []).length ? "Lokale Windows-stemmer er klare." : "Ingen Windows-stemmer ble funnet.");
+    } catch (error) { setVoiceStatusMessage(error.message); }
+  }
+
+  async function chooseVoice(voiceId) {
+    try {
+      const response = await fetch(API + "/api/voice/selection", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice_id: voiceId }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke velge stemme");
+      setSelectedVoice(voiceId);
+      setVoiceStatusMessage("Stemmevalget er lagret lokalt.");
+    } catch (error) { setVoiceStatusMessage(error.message); }
+  }
+
+  async function searchMemory(event) {
+    event.preventDefault();
+    const query = memorySearchQuery.trim();
+    if (!query) { loadMemory(); return; }
+    try {
+      const response = await fetch(API + "/api/memory/search?q=" + encodeURIComponent(query));
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke søke i hukommelsen");
+      setMemoryNotes(data.notes || []);
+      setMemoryStatus((data.notes || []).length + " treff.");
+    } catch (error) { setMemoryStatus(error.message); }
+  }
+
+  useEffect(() => { refreshModels(); loadMemory(); loadTasks(); loadVoices(); }, []);
   useEffect(() => {
     const saveTimer = window.setTimeout(() => {
       try { localStorage.setItem("jarvis-chat-history", JSON.stringify(messages.slice(-100))); }
@@ -97,6 +138,7 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Kunne ikke hente ferdigheter");
       setSkills(data.skills || []);
+      fetch(API + "/api/extensions/catalog").then((response) => response.ok ? response.json() : null).then((catalog) => { if (catalog) setExtensionCatalog(catalog.extensions || []); }).catch(() => setExtensionCatalog([]));
       loadAudit();
     } catch (error) { setSkillStatus(error.message); }
   }
@@ -177,8 +219,7 @@ export default function App() {
   }
 
   async function loadApprovedApps() {
-    try {
-      const response = await fetch(API + "/api/apps");
+    try {      const response = await fetch(API + "/api/apps");
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Kunne ikke hente programmer");
       setApprovedApps(data.apps || []);
@@ -357,8 +398,7 @@ export default function App() {
     }
   }
 
-  async function downloadModel(event) {
-    event.preventDefault();
+  async function downloadModel(event) {    event.preventDefault();
     const name = modelName.trim();
     if (!name || pulling) return;
     setPulling(true); setProgress(0); setModelStatus("Starter nedlasting…");
@@ -401,7 +441,8 @@ export default function App() {
         <div className="brand"><span className="brand-mark">J</span><div><strong>JARVIS</strong><small>PERSONAL AI</small></div></div>
         <div className="nav-label">ARBEIDSOMRÅDE</div>
         <button className="nav-item active">⌂ <span>Oversikt</span></button>
-        <button className="nav-item" onClick={() => { setShowSystem(!showSystem); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); loadSystemStatus(); }}>▥ <span>PC-status</span></button>
+        <button className="nav-item" onClick={() => { setShowSystem(!showSystem); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); setShowVoice(false); loadSystemStatus(); }}>▥ <span>PC-status</span></button>
+        <button className="nav-item" onClick={() => { setShowVoice(!showVoice); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); loadVoices(); }}>♫ <span>Stemme</span></button>
         <button className="nav-item" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); }}>◈ <span>AI-modeller</span></button>
         <button className="nav-item" onClick={() => { setShowMemory(!showMemory); setShowModels(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); loadMemory(); }}>✧ <span>Hukommelse</span></button>
         <button className="nav-item" onClick={() => { setShowTasks(!showTasks); setShowModels(false); setShowMemory(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); loadTasks(); loadApprovedApps(); }}>✓ <span>Oppgaver</span></button>
@@ -412,6 +453,12 @@ export default function App() {
       </aside>
       <section className="main-panel">
         <header className="topbar"><div><span className="eyebrow">PERSONLIG ASSISTENT</span><h1>Kontrollsenter</h1></div><div className="connection"><span className="status-dot" />{status}</div></header>
+        {showVoice && <section className="models-card">
+          <div className="section-heading"><div><span className="eyebrow">VOICE ENGINE · LOKALT</span><h2>JARVIS-stemme</h2></div><button className="secondary-button" onClick={loadVoices}>Oppdater</button></div>
+          <p className="muted">Velg en stemme som allerede er installert i Windows. Lyd behandles lokalt og lastes ikke opp.</p>
+          {voiceStatusMessage && <p className="model-status">{voiceStatusMessage}</p>}
+          <div className="model-list">{voices.map((voice) => <div className="model-row" key={voice.id}><div><strong>{voice.name}</strong><small>{voice.language || "Windows SAPI-stemme"}</small></div><button className={selectedVoice === voice.id ? "selected-button" : "secondary-button"} onClick={() => chooseVoice(voice.id)}>{selectedVoice === voice.id ? "Valgt" : "Velg stemme"}</button></div>)}{voices.length === 0 && <p className="muted">Ingen lokale stemmer tilgjengelig.</p>}</div>
+        </section>}
         {showSystem && <section className="models-card">
           <div className="section-heading"><div><span className="eyebrow">SYSTEM · LOKALT</span><h2>PC-oversikt</h2></div><button className="secondary-button" onClick={loadSystemStatus}>Oppdater</button></div>
           {systemStatus && <p className="model-status">{systemStatus}</p>}
@@ -444,6 +491,10 @@ export default function App() {
           <p className="muted">Ferdigheter er separate, registrerte moduler. Du kan slå dem av og på. Deaktiverte ferdigheter kan ikke utføre nye oppgaver, heller ikke oppgaver som allerede venter på godkjenning.</p>
           {skillStatus && <p className="model-status">{skillStatus}</p>}
           <div className="model-list">{skills.map((skill) => <div className="model-row" key={skill.id}><div><strong>{skill.name} {skill.enabled ? "· Aktiv" : "· Deaktivert"}</strong><small>{skill.description}<br />Tillatelser: {skill.permissions.join(", ")}</small></div><button className={skill.enabled ? "delete-button" : "selected-button"} onClick={() => toggleSkill(skill)}>{skill.enabled ? "Deaktiver" : "Aktiver"}</button></div>)}{skills.length === 0 && <p className="muted">Ingen ferdigheter registrert.</p>}</div>
+          <div className="audit-panel">
+            <div className="section-heading"><strong>Utvidelseskatalog</strong><span className="muted">{extensionCatalog.filter((item) => item.status === "implemented").length} implementert av {extensionCatalog.length}</span></div>
+            <div className="model-list">{extensionCatalog.map((extension) => <div className="model-row" key={extension.id}><div><strong>{extension.name} · {extension.status === "implemented" ? "Implementert" : "Planlagt"}</strong><small>{extension.description}</small></div><span className="muted">{extension.requires_approval ? "Godkjenning kreves" : ""}</span></div>)}</div>
+          </div>
           <div className="audit-panel"><div className="section-heading"><strong>Aktivitetslogg</strong><button className="secondary-button" onClick={loadAudit}>Oppdater logg</button></div><div className="model-list">{auditEvents.map((event) => <div className="model-row" key={event.id}><div><strong>{event.event_type}</strong><small>{event.target}{event.details ? " · " + event.details : ""} · {new Date(event.created_at + "Z").toLocaleString("no-NO")}</small></div></div>)}{auditEvents.length === 0 && <p className="muted">Ingen aktivitet registrert ennå.</p>}</div></div>
           <p className="privacy-note">Bare innebygde og gjennomgåtte ferdigheter vises her. Eksterne moduler kan ikke installeres eller kjøre vilkårlig kode ennå.</p>
         </section>}
@@ -459,9 +510,10 @@ export default function App() {
         {showMemory && <section className="models-card">
           <div className="section-heading"><div><span className="eyebrow">LOKAL SQLITE-DATABASE</span><h2>JARVIS-hukommelse</h2></div><button className="secondary-button" onClick={loadMemory}>Oppdater</button></div>
           <p className="muted">Lagre informasjon JARVIS skal kunne bruke senere. Du bestemmer selv hva som lagres og kan slette notater.</p>
+          <form className="model-form" onSubmit={searchMemory}><input value={memorySearchQuery} onChange={(e) => setMemorySearchQuery(e.target.value)} placeholder="Søk i lagrede minner…" aria-label="Søk i hukommelsen" /><button type="submit">Søk</button><button type="button" className="secondary-button" onClick={() => { setMemorySearchQuery(""); loadMemory(); }}>Vis alle</button></form>
           <form className="model-form" onSubmit={saveMemory}><input value={memoryDraft} onChange={(e) => setMemoryDraft(e.target.value)} placeholder="Skriv et notat JARVIS skal huske…" aria-label="Nytt minnenotat" /><button type="submit" disabled={!memoryDraft.trim()}>Lagre</button></form>
           {memoryStatus && <p className="model-status">{memoryStatus}</p>}
-          <div className="model-list">{memoryNotes.map((note) => <div className="model-row" key={note.id}><div><strong>{note.content}</strong><small>{new Date(note.created_at + "Z").toLocaleString("no-NO")}</small></div><button className="delete-button" onClick={() => removeMemory(note.id)}>Slett</button></div>)}{memoryNotes.length === 0 && <p className="muted">Ingen notater lagret ennå.</p>}</div>
+          <div className="model-list">{memoryNotes.map((note) => <div className="model-row" key={note.id}><div><strong>{note.pinned ? "★ " : ""}{note.content}</strong><small>{new Date(note.created_at + "Z").toLocaleString("no-NO")}{note.tags?.length ? " · " + note.tags.join(", ") : ""}</small></div><button className="delete-button" onClick={() => removeMemory(note.id)}>Slett</button></div>)}{memoryNotes.length === 0 && <p className="muted">Ingen notater lagret ennå.</p>}</div>
         </section>}
         {showModels && <section className="models-card">
           <div className="section-heading"><div><span className="eyebrow">OLLAMA</span><h2>AI-modeller</h2></div><button className="secondary-button" onClick={refreshModels}>Oppdater</button></div>
@@ -469,12 +521,13 @@ export default function App() {
           <form className="model-form" onSubmit={downloadModel}><input value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder="Modellnavn, f.eks. llama3.2:3b" aria-label="Modellnavn" /><button type="submit" disabled={pulling || !modelName.trim()}>{pulling ? "Laster ned…" : "Last ned"}</button></form>
           {pulling && <div className="progress-track"><div className="progress-fill" style={{ width: `${progress}%` }} /></div>}
           {modelStatus && <p className="model-status">{modelStatus}{pulling ? ` · ${progress}%` : ""}</p>}
+          <p className="muted">Kjører nå: {runningModels.length ? runningModels.map((model) => model.name).join(", ") : "Ingen modell rapportert som aktiv i Ollama."}</p>
           <div className="model-list">{models.map((model) => <div className="model-row" key={model.digest || model.name}><div><strong>{model.name}</strong><small>{model.details?.parameter_size || "Modell"} · {model.size ? `${(model.size / 1e9).toFixed(1)} GB` : ""}</small></div><div className="model-actions"><button className={activeModel === model.name ? "selected-button" : "secondary-button"} onClick={() => chooseModel(model.name)}>{activeModel === model.name ? "Aktiv" : "Bruk modell"}</button><button className="delete-button" onClick={() => removeModel(model.name)} disabled={activeModel === model.name}>Slett</button></div></div>)}{models.length === 0 && <p className="muted">Ingen modeller funnet. Sjekk at Ollama kjører.</p>}</div>
         </section>}
         <section className="welcome-card"><div><span className="eyebrow">JARVIS CORE · VERSJON 0.3</span><h2>Hva skal vi få gjort?</h2><p>Din lokale AI-assistent. Bygges ut med modeller, hukommelse og verktøy.</p></div><div className="orb"><span /></div></section>
         <section className="chat-card">
           <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><div className="chat-actions"><button className="secondary-button" onClick={exportChat}>Eksporter</button><button className="secondary-button" onClick={clearChat}>Ny samtale</button><button className="model-tag model-button" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); }}>{activeModel}</button></div></div>
-          <div className="messages" aria-live="polite">{messages.map((item, index) => <div className={`message ${item.role}`} key={index}><span className="message-label">{item.role === "user" ? "DEG" : "JARVIS"}</span><p>{item.content}</p>{item.role === "assistant" && <button className="secondary-button" type="button" onClick={async () => { try { const response = await fetch(API + "/api/voice/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: item.content.slice(0, 2500) }) }); const data = await response.json(); if (!response.ok) window.alert(data.detail || "Kunne ikke starte tale."); } catch { window.alert("Kunne ikke koble til JARVIS tale."); } }}>Les opp</button>}</div>)}{busy && <div className="message assistant"><span className="message-label">JARVIS</span><p className="thinking">Tenker…</p></div>}</div>
+          <div className="messages" aria-live="polite">{messages.map((item, index) => <div className={`message ${item.role}`} key={index}><span className="message-label">{item.role === "user" ? "DEG" : "JARVIS"}</span><p>{item.content}</p>{item.role === "assistant" && <button className="secondary-button" type="button" onClick={async () => { try { const response = await fetch(API + "/api/voice/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: item.content.slice(0, 2500), voice_id: selectedVoice || undefined }) }); const data = await response.json(); if (!response.ok) window.alert(data.detail || "Kunne ikke starte tale."); } catch { window.alert("Kunne ikke koble til JARVIS tale."); } }}>Les opp</button>}</div>)}{busy && <div className="message assistant"><span className="message-label">JARVIS</span><p className="thinking">Tenker…</p></div>}</div>
           <form className="composer" onSubmit={sendMessage}><input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Skriv en melding til JARVIS…" aria-label="Melding til JARVIS" /><button type="submit" disabled={busy || !message.trim()}>{busy ? "…" : "Send"}</button>{busy && <button type="button" className="stop-button" onClick={stopGeneration}>Stopp</button>}</form>
           <p className="privacy-note">Samtalehistorikken lagres lokalt i nettleseren. JARVIS bruker Ollama lokalt. {responseTiming && "Første tekst: " + (responseTiming.firstTokenMs / 1000).toFixed(1) + " s · Totalt: " + (responseTiming.totalMs / 1000).toFixed(1) + " s"}</p>
         </section>
