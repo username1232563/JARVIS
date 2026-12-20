@@ -17,7 +17,7 @@ SKILLS = {
         "task_types": [],
         "built_in": True,
     },
-    "workspace_files": {
+    "app_launcher": {\n        "id": "app_launcher",\n        "name": "Appstarter",\n        "description": "Åpne Notisblokk, Kalkulator, Paint og Filutforsker etter godkjenning.",\n        "permissions": ["apps.launch"],\n        "task_types": ["launch_app"],\n        "built_in": True,\n    },\n    "workspace_files": {
         "id": "workspace_files",
         "name": "Tekstfiler",
         "description": "Liste og lese tekstfiler, og opprette nye etter godkjenning.",
