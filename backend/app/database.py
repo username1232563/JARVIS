@@ -49,6 +49,13 @@ def initialize() -> None:
                 )
             """)
             db.execute("""
+                CREATE TABLE IF NOT EXISTS memory_metadata (
+                    note_id INTEGER PRIMARY KEY REFERENCES memory_notes(id) ON DELETE CASCADE,
+                    pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0, 1)),
+                    tags_json TEXT NOT NULL DEFAULT '[]'
+                )
+            """)
+            db.execute("""
                 CREATE TABLE IF NOT EXISTS skills (
                     skill_id TEXT PRIMARY KEY,
                     enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0, 1)),
@@ -114,7 +121,9 @@ def get_chat_memory_notes(limit: int = 12) -> list[dict]:
         if enabled is None or not enabled["enabled"]:
             return []
         rows = db.execute(
-            "SELECT content FROM memory_notes ORDER BY id DESC LIMIT ?",
+            """SELECT n.content FROM memory_notes n
+               LEFT JOIN memory_metadata m ON m.note_id = n.id
+               ORDER BY COALESCE(m.pinned, 0) DESC, n.id DESC LIMIT ?""",
             (safe_limit,),
         ).fetchall()
         return [dict(row) for row in reversed(rows)]
