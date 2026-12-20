@@ -2,10 +2,14 @@
 
 import os
 import sqlite3
+import threading
 from pathlib import Path
 
 from .workspace import create_text_file
 from .skills import list_skill_definitions
+
+_INITIALIZE_LOCK = threading.Lock()
+_INITIALIZED_PATHS: set[str] = set()
 
 def database_path() -> Path:
     base = Path(os.getenv("LOCALAPPDATA", Path.home())) / "JARVIS"
@@ -15,57 +19,69 @@ def database_path() -> Path:
 def connect() -> sqlite3.Connection:
     connection = sqlite3.connect(database_path(), timeout=10)
     connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA busy_timeout = 10000")
+    connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA synchronous = NORMAL")
     return connection
 
 def initialize() -> None:
-    with connect() as db:
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS settings (
-                key TEXT PRIMARY KEY,
-                value TEXT NOT NULL,
-                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS memory_notes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                content TEXT NOT NULL,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS skills (
-                skill_id TEXT PRIMARY KEY,
-                enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0, 1)),
-                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS audit_events (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                event_type TEXT NOT NULL,
-                target TEXT NOT NULL,
-                details TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-        for skill in list_skill_definitions():
-            db.execute(
-                "INSERT OR IGNORE INTO skills(skill_id, enabled) VALUES(?, 1)",
-                (skill["id"],),
-            )
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS tasks (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                task_type TEXT NOT NULL,
-                title TEXT NOT NULL,
-                payload TEXT NOT NULL,
-                status TEXT NOT NULL CHECK(status IN ('awaiting_approval', 'completed', 'cancelled', 'failed')),
-                result TEXT,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
+    path = str(database_path())
+    if path in _INITIALIZED_PATHS:
+        return
+    with _INITIALIZE_LOCK:
+        if path in _INITIALIZED_PATHS:
+            return
+        with connect() as db:
+            db.execute("PRAGMA journal_mode = WAL")
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS memory_notes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    content TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS skills (
+                    skill_id TEXT PRIMARY KEY,
+                    enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0, 1)),
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS audit_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_type TEXT NOT NULL,
+                    target TEXT NOT NULL,
+                    details TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            for skill in list_skill_definitions():
+                db.execute(
+                    "INSERT OR IGNORE INTO skills(skill_id, enabled) VALUES(?, 1)",
+                    (skill["id"],),
+                )
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS tasks (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    task_type TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN ('awaiting_approval', 'completed', 'cancelled', 'failed')),
+                    result TEXT,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+    
+        _INITIALIZED_PATHS.add(path)
 
 def get_setting(key: str, default: str) -> str:
     initialize()
@@ -87,6 +103,20 @@ def list_memory_notes() -> list[dict]:
     with connect() as db:
         rows = db.execute("SELECT id, content, created_at FROM memory_notes ORDER BY id DESC").fetchall()
         return [dict(row) for row in rows]
+
+def get_chat_memory_notes(limit: int = 12) -> list[dict]:
+    """Fetch only the most recent notes needed for a chat prompt."""
+    initialize()
+    safe_limit = max(1, min(int(limit), 30))
+    with connect() as db:
+        enabled = db.execute("SELECT enabled FROM skills WHERE skill_id = 'memory_notes'").fetchone()
+        if enabled is None or not enabled["enabled"]:
+            return []
+        rows = db.execute(
+            "SELECT content FROM memory_notes ORDER BY id DESC LIMIT ?",
+            (safe_limit,),
+        ).fetchall()
+        return [dict(row) for row in reversed(rows)]
 
 def add_memory_note(content: str) -> dict:
     initialize()
