@@ -28,6 +28,7 @@ export default function App() {
   const [showSkills, setShowSkills] = useState(false);
   const [skills, setSkills] = useState([]);
   const [skillStatus, setSkillStatus] = useState("");
+  const [auditEvents, setAuditEvents] = useState([]);
   const [showFiles, setShowFiles] = useState(false);
   const [files, setFiles] = useState([]);
   const [fileName, setFileName] = useState("");
@@ -49,12 +50,21 @@ export default function App() {
   useEffect(() => { refreshModels(); loadMemory(); loadTasks(); }, []);
   useEffect(() => { localStorage.setItem("jarvis-chat-history", JSON.stringify(messages.slice(-100))); }, [messages]);
 
+  async function loadAudit() {
+    try {
+      const response = await fetch(API + "/api/audit");
+      const data = await response.json();
+      if (response.ok) setAuditEvents(data.events || []);
+    } catch { setSkillStatus("Kunne ikke hente aktivitetsloggen."); }
+  }
+
   async function loadSkills() {
     try {
       const response = await fetch(API + "/api/skills");
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Kunne ikke hente ferdigheter");
       setSkills(data.skills || []);
+      loadAudit();
     } catch (error) { setSkillStatus(error.message); }
   }
 
@@ -68,6 +78,7 @@ export default function App() {
       if (!response.ok) throw new Error(data.detail || "Kunne ikke endre ferdighet");
       setSkills((items) => items.map((item) => item.id === skill.id ? data.skill : item));
       setSkillStatus(data.skill.name + (data.skill.enabled ? " er aktivert." : " er deaktivert."));
+      loadAudit();
     } catch (error) { setSkillStatus(error.message); }
   }
 
@@ -264,6 +275,7 @@ export default function App() {
           <p className="muted">Ferdigheter er separate, registrerte moduler. Du kan slå dem av og på. Deaktiverte ferdigheter kan ikke utføre nye oppgaver, heller ikke oppgaver som allerede venter på godkjenning.</p>
           {skillStatus && <p className="model-status">{skillStatus}</p>}
           <div className="model-list">{skills.map((skill) => <div className="model-row" key={skill.id}><div><strong>{skill.name} {skill.enabled ? "· Aktiv" : "· Deaktivert"}</strong><small>{skill.description}<br />Tillatelser: {skill.permissions.join(", ")}</small></div><button className={skill.enabled ? "delete-button" : "selected-button"} onClick={() => toggleSkill(skill)}>{skill.enabled ? "Deaktiver" : "Aktiver"}</button></div>)}{skills.length === 0 && <p className="muted">Ingen ferdigheter registrert.</p>}</div>
+          <div className="audit-panel"><div className="section-heading"><strong>Aktivitetslogg</strong><button className="secondary-button" onClick={loadAudit}>Oppdater logg</button></div><div className="model-list">{auditEvents.map((event) => <div className="model-row" key={event.id}><div><strong>{event.event_type}</strong><small>{event.target}{event.details ? " · " + event.details : ""} · {new Date(event.created_at + "Z").toLocaleString("no-NO")}</small></div></div>)}{auditEvents.length === 0 && <p className="muted">Ingen aktivitet registrert ennå.</p>}</div></div>
           <p className="privacy-note">Bare innebygde og gjennomgåtte ferdigheter vises her. Eksterne moduler kan ikke installeres eller kjøre vilkårlig kode ennå.</p>
         </section>}
         {showTasks && <section className="models-card">
