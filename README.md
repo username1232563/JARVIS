@@ -78,6 +78,10 @@ The backend binds to localhost in the documented startup command. Do not expose 
 
 JARVIS must not execute arbitrary shell commands or perform sensitive external actions without a separate permission-limited tool and user confirmation. The file workspace is intentionally limited to plain `.txt` files and does not provide access to arbitrary PC folders. Only reviewed built-in skills are currently registered; toggling a skill off blocks its API access and pending task execution. Disabling memory also removes saved notes from future model prompts. There is no third-party skill installation or arbitrary plugin execution. Model downloads can consume significant storage, RAM and bandwidth. Chat history currently stays in this browser's local storage and is not encrypted or synchronized.
 
+## Product direction
+
+JARVIS is being developed as a Windows desktop application (`.exe`), not as a browser product. The desktop architecture and packaging requirements are documented in `docs/WINDOWS-DESKTOP.md`. The 50-entry extension catalog is in `extensions/catalog.json`; entries are planned until implemented, tested and permission-gated.
+
 ## Planned work
 
 1. **AI Task Planner:** turn natural-language requests into structured, permission-checked task proposals; show a plan, required permissions and expected changes; execute only after explicit approval.
