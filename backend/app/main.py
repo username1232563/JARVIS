@@ -120,7 +120,7 @@ async def speak(request: SpeakRequest) -> dict:
         else:
             await asyncio.to_thread(speak_text, text)
         return {"status": "spoken", "characters": len(text)}
-    except RuntimeError as exc:
+    except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
