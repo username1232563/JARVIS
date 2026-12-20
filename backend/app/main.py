@@ -10,9 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from .ollama_client import OLLAMA_MODEL, OLLAMA_URL, generate_reply
+from .ollama_client import OLLAMA_URL, generate_reply, get_active_model, set_active_model
 
-app = FastAPI(title="JARVIS API", version="0.2.0")
+app = FastAPI(title="JARVIS API", version="0.3.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -59,9 +59,9 @@ async def ollama_json(path: str) -> dict:
 async def health() -> dict:
     try:
         data = await ollama_json("/api/tags")
-        return {"status": "ok", "name": "JARVIS", "model": OLLAMA_MODEL, "ollama": "connected", "installed_models": len(data.get("models", []))}
+        return {"status": "ok", "name": "JARVIS", "model": get_active_model(), "ollama": "connected", "installed_models": len(data.get("models", []))}
     except HTTPException:
-        return {"status": "degraded", "name": "JARVIS", "model": OLLAMA_MODEL, "ollama": "offline", "installed_models": 0}
+        return {"status": "degraded", "name": "JARVIS", "model": get_active_model(), "ollama": "offline", "installed_models": 0}
 
 
 @app.post("/api/chat", response_model=ChatResponse)
@@ -69,7 +69,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
     try:
         history = [{"role": item.role, "content": item.content} for item in request.history]
         reply = await generate_reply(request.message.strip(), history)
-        return ChatResponse(reply=reply, model=OLLAMA_MODEL)
+        return ChatResponse(reply=reply, model=get_active_model())
     except httpx.ConnectError as exc:
         raise HTTPException(status_code=503, detail=f"Kan ikke koble til Ollama på {OLLAMA_URL}.") from exc
     except httpx.HTTPStatusError as exc:
@@ -81,7 +81,20 @@ async def chat(request: ChatRequest) -> ChatResponse:
 @app.get("/api/models")
 async def list_models() -> dict:
     data = await ollama_json("/api/tags")
-    return {"models": data.get("models", []), "active_model": OLLAMA_MODEL}
+    return {"models": data.get("models", []), "active_model": get_active_model()}
+
+
+@app.post("/api/models/active")
+async def choose_model(request: PullRequest) -> dict:
+    name = request.name.strip()
+    if not MODEL_PATTERN.fullmatch(name):
+        raise HTTPException(status_code=400, detail="Ugyldig modellnavn.")
+    data = await ollama_json("/api/tags")
+    installed = {item.get("name") for item in data.get("models", [])}
+    if name not in installed:
+        raise HTTPException(status_code=404, detail="Modellen er ikke installert.")
+    set_active_model(name)
+    return {"active_model": name}
 
 
 @app.post("/api/models/pull")
@@ -113,6 +126,8 @@ async def pull_model(request: PullRequest) -> StreamingResponse:
 async def delete_model(model_name: str) -> dict:
     if not MODEL_PATTERN.fullmatch(model_name):
         raise HTTPException(status_code=400, detail="Ugyldig modellnavn.")
+    if model_name == get_active_model():
+        raise HTTPException(status_code=409, detail="Velg en annen aktiv modell før du sletter denne.")
     try:
         async with httpx.AsyncClient(timeout=30) as client:
             response = await client.request("DELETE", f"{OLLAMA_URL}/api/delete", json={"name": model_name})
