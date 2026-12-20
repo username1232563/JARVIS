@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from .ollama_client import OLLAMA_URL, generate_reply, stream_reply, get_active_model, set_active_model, get_http_client, close_http_client
 from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events)
-from .workspace import list_text_files, read_text_file
+from .workspace import list_text_files, read_text_file, search_text_files
 from .voice import voice_status, speak_text
 from .system_status import get_system_status
 from .app_launcher import list_approved_apps
@@ -333,6 +333,17 @@ async def get_workspace_files() -> dict:
     if not is_skill_enabled("workspace_files"):
         raise HTTPException(status_code=403, detail="Ferdigheten Tekstfiler er deaktivert.")
     return {"files": list_text_files(), "workspace": "JARVIS/workspace"}
+
+
+@app.get("/api/files/search")
+async def search_files(q: str = "") -> dict:
+    if not is_skill_enabled("workspace_files"):
+        raise HTTPException(status_code=403, detail="Ferdigheten Tekstfiler er deaktivert.")
+    try:
+        results = await asyncio.to_thread(search_text_files, q)
+        return {"results": results, "query": q.strip()}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/files/{filename}")
