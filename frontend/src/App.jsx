@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const API = "http://127.0.0.1:8000";
 
@@ -13,6 +13,7 @@ function taskSummary(task) {
 
 export default function App() {
   const [message, setMessage] = useState("");
+  const activeChatRequest = useRef(null);
   const [messages, setMessages] = useState(() => {
     const fallback = [{ role: "assistant", content: "Hei! Jeg er JARVIS. Hva skal vi jobbe med?" }];
     try {
@@ -251,8 +252,25 @@ export default function App() {
   }
 
   function clearChat() {
+    if (activeChatRequest.current) activeChatRequest.current.abort();
     setMessages([{ role: "assistant", content: "Samtalen er nullstilt. Hva skal vi gjøre nå?" }]);
+    setResponseTiming(null);
   }
+
+  function exportChat() {
+    const transcript = messages.filter((item) => item.content.trim()).map((item) => (item.role === "user" ? "DEG" : "JARVIS") + "\n" + item.content).join("\n\n");
+    const blob = new Blob([transcript + "\n"], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "jarvis-samtale-" + new Date().toISOString().slice(0, 10) + ".txt";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function stopGeneration() { activeChatRequest.current?.abort(); }
 
   async function chooseModel(name) {
     try {
@@ -277,6 +295,8 @@ export default function App() {
     setMessages((items) => [...items, { role: "user", content: text }, { role: "assistant", content: "" }]);
     setMessage("");
     setBusy(true);
+    const controller = new AbortController();
+    activeChatRequest.current = controller;
     let accumulated = "";
     const startedAt = performance.now();
     let firstTokenAt = null;
@@ -285,6 +305,7 @@ export default function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: text, history }),
+        signal: controller.signal,
       });
       if (!response.ok || !response.body) {
         const data = await response.json().catch(() => ({}));
@@ -325,10 +346,11 @@ export default function App() {
       setMessages((items) => {
         const next = [...items];
         const last = next.length - 1;
-        if (next[last]?.role === "assistant") next[last] = { ...next[last], content: "Feil: " + error.message };
+        if (next[last]?.role === "assistant") next[last] = { ...next[last], content: error.name === "AbortError" ? (accumulated.trim() ? accumulated + "\n\n[Avbrutt]" : "Svar avbrutt.") : "Feil: " + error.message };
         return next;
       });
     } finally {
+      if (activeChatRequest.current === controller) activeChatRequest.current = null;
       setBusy(false);
     }
   }
@@ -449,9 +471,9 @@ export default function App() {
         </section>}
         <section className="welcome-card"><div><span className="eyebrow">JARVIS CORE · VERSJON 0.3</span><h2>Hva skal vi få gjort?</h2><p>Din lokale AI-assistent. Bygges ut med modeller, hukommelse og verktøy.</p></div><div className="orb"><span /></div></section>
         <section className="chat-card">
-          <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><div className="chat-actions"><button className="secondary-button" onClick={clearChat}>Ny samtale</button><button className="model-tag model-button" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); }}>{activeModel}</button></div></div>
+          <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><div className="chat-actions"><button className="secondary-button" onClick={exportChat}>Eksporter</button><button className="secondary-button" onClick={clearChat}>Ny samtale</button><button className="model-tag model-button" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); }}>{activeModel}</button></div></div>
           <div className="messages" aria-live="polite">{messages.map((item, index) => <div className={`message ${item.role}`} key={index}><span className="message-label">{item.role === "user" ? "DEG" : "JARVIS"}</span><p>{item.content}</p>{item.role === "assistant" && <button className="secondary-button" type="button" onClick={async () => { try { const response = await fetch(API + "/api/voice/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: item.content.slice(0, 2500) }) }); const data = await response.json(); if (!response.ok) window.alert(data.detail || "Kunne ikke starte tale."); } catch { window.alert("Kunne ikke koble til JARVIS tale."); } }}>Les opp</button>}</div>)}{busy && <div className="message assistant"><span className="message-label">JARVIS</span><p className="thinking">Tenker…</p></div>}</div>
-          <form className="composer" onSubmit={sendMessage}><input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Skriv en melding til JARVIS…" aria-label="Melding til JARVIS" /><button type="submit" disabled={busy || !message.trim()}>{busy ? "…" : "Send"}</button></form>
+          <form className="composer" onSubmit={sendMessage}><input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Skriv en melding til JARVIS…" aria-label="Melding til JARVIS" /><button type="submit" disabled={busy || !message.trim()}>{busy ? "…" : "Send"}</button>{busy && <button type="button" className="stop-button" onClick={stopGeneration}>Stopp</button>}</form>
           <p className="privacy-note">Samtalehistorikken lagres lokalt i nettleseren. JARVIS bruker Ollama lokalt. {responseTiming && "Første tekst: " + (responseTiming.firstTokenMs / 1000).toFixed(1) + " s · Totalt: " + (responseTiming.totalMs / 1000).toFixed(1) + " s"}</p>
         </section>
       </section>
