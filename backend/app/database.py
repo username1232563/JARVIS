@@ -30,6 +30,18 @@ def initialize() -> None:
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_type TEXT NOT NULL,
+                title TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                status TEXT NOT NULL CHECK(status IN ('awaiting_approval', 'completed', 'cancelled', 'failed')),
+                result TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
 
 def get_setting(key: str, default: str) -> str:
     initialize()
@@ -64,3 +76,65 @@ def delete_memory_note(note_id: int) -> bool:
     with connect() as db:
         cursor = db.execute("DELETE FROM memory_notes WHERE id = ?", (note_id,))
         return cursor.rowcount > 0
+
+
+def create_task(task_type: str, title: str, payload: str) -> dict:
+    """Persist a proposed task. New tasks always require explicit approval."""
+    initialize()
+    with connect() as db:
+        cursor = db.execute(
+            "INSERT INTO tasks(task_type, title, payload, status) VALUES(?, ?, ?, 'awaiting_approval')",
+            (task_type, title.strip(), payload),
+        )
+        row = db.execute("SELECT * FROM tasks WHERE id = ?", (cursor.lastrowid,)).fetchone()
+        return dict(row)
+
+
+def list_tasks() -> list[dict]:
+    initialize()
+    with connect() as db:
+        rows = db.execute("SELECT * FROM tasks ORDER BY id DESC LIMIT 100").fetchall()
+        return [dict(row) for row in rows]
+
+
+def approve_task(task_id: int) -> dict | None:
+    """Execute only the built-in save_memory_note action, once, in one transaction."""
+    import json
+    initialize()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        if row is None:
+            return None
+        if row["status"] != "awaiting_approval":
+            raise ValueError("Oppgaven venter ikke på godkjenning.")
+        if row["task_type"] != "save_memory_note":
+            raise ValueError("Denne oppgavetypen støttes ikke.")
+        payload = json.loads(row["payload"])
+        content = payload.get("content")
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("Oppgaven mangler gyldig innhold.")
+        db.execute("INSERT INTO memory_notes(content) VALUES(?)", (content.strip(),))
+        db.execute(
+            "UPDATE tasks SET status = 'completed', result = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            ("Notatet ble lagret i JARVIS-hukommelsen.", task_id),
+        )
+        updated = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        return dict(updated)
+
+
+def cancel_task(task_id: int) -> dict | None:
+    initialize()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        if row is None:
+            return None
+        if row["status"] != "awaiting_approval":
+            raise ValueError("Bare oppgaver som venter på godkjenning kan avbrytes.")
+        db.execute(
+            "UPDATE tasks SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (task_id,),
+        )
+        updated = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        return dict(updated)
