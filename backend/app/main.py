@@ -16,7 +16,7 @@ from .database import (add_memory_note, delete_memory_note, initialize, list_mem
 from .workspace import list_text_files, read_text_file, search_text_files
 from .voice import voice_status, speak_text, list_voices, set_voice
 from .system_status import get_system_status
-from .app_launcher import list_approved_apps
+from .app_launcher import list_approved_apps, list_approved_folders
 from .memory_v2 import list_notes as list_memory_v2, search_notes as search_memory_v2, update_metadata as update_memory_metadata
 from pathlib import Path
 import asyncio
@@ -115,7 +115,10 @@ async def speak(request: SpeakRequest) -> dict:
     if not text:
         raise HTTPException(status_code=400, detail="Teksten kan ikke være tom.")
     try:
-        await asyncio.to_thread(speak_text, text, request.voice_id)
+        if request.voice_id:
+            await asyncio.to_thread(speak_text, text, request.voice_id)
+        else:
+            await asyncio.to_thread(speak_text, text)
         return {"status": "spoken", "characters": len(text)}
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -240,10 +243,11 @@ async def delete_model(model_name: str) -> dict:
         raise HTTPException(status_code=400, detail=f"Kunne ikke slette modellen (HTTP {exc.response.status_code}).") from exc
 
 class TaskCreateRequest(BaseModel):
-    task_type: str = Field(pattern="^(save_memory_note|create_workspace_file|launch_app)$")
+    task_type: str = Field(pattern="^(save_memory_note|create_workspace_file|launch_app|open_folder)$")
     content: str = Field(default="", max_length=100000)
     filename: str | None = Field(default=None, max_length=84)
     app_id: str | None = Field(default=None, max_length=32)
+    folder_id: str | None = Field(default=None, max_length=32)
 
 
 class MemoryNoteRequest(BaseModel):
@@ -315,6 +319,13 @@ async def model_runtime() -> dict:
     data = await ollama_json("/api/ps")
     return {"running": data.get("models", []), "active_model": get_active_model()}
 
+@app.get("/api/folders")
+async def get_approved_folders() -> dict:
+    if not is_skill_enabled("app_launcher"):
+        raise HTTPException(status_code=403, detail="Ferdigheten Appstarter er deaktivert.")
+    return {"folders": await asyncio.to_thread(list_approved_folders)}
+
+
 @app.get("/api/apps")
 async def get_approved_apps() -> dict:
     if not is_skill_enabled("app_launcher"):
@@ -343,12 +354,18 @@ async def propose_task(request: TaskCreateRequest) -> dict:
             raise HTTPException(status_code=400, detail="Filnavn mangler.")
         title = "Opprett tekstfil: " + request.filename
         payload = {"filename": request.filename, "content": content}
-    else:
+    elif request.task_type == "launch_app":
         if request.app_id not in {"notepad", "calculator", "paint", "explorer"}:
             raise HTTPException(status_code=400, detail="Velg et program fra JARVIS sin godkjente liste.")
         from .app_launcher import APPROVED_APPS
         title = "Åpne program: " + APPROVED_APPS[request.app_id]["name"]
         payload = {"app_id": request.app_id, "app_name": APPROVED_APPS[request.app_id]["name"]}
+    else:
+        if request.folder_id not in {"desktop", "documents", "downloads"}:
+            raise HTTPException(status_code=400, detail="Velg en mappe fra JARVIS sin godkjente liste.")
+        from .app_launcher import APPROVED_FOLDERS
+        title = "Åpne mappe: " + APPROVED_FOLDERS[request.folder_id]["name"]
+        payload = {"folder_id": request.folder_id, "folder_name": APPROVED_FOLDERS[request.folder_id]["name"]}
     task = create_task(
         request.task_type,
         title,
