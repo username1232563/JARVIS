@@ -61,12 +61,12 @@
       "id": "file-search",
       "name": "Filsøk",
       "category": "system",
-      "description": "Søk etter filer i mapper brukeren har gitt tilgang til.",
+      "description": "Søk i JARVIS sitt eget begrensede tekstfil-arbeidsområde. Søket åpner ikke filer utenfor arbeidsområdet.",
       "version": "0.1.0",
-      "status": "planned",
+      "status": "implemented",
       "enabled_by_default": false,
       "permissions": [
-        "files.search"
+        "workspace.read"
       ],
       "requires_approval": false
     },
