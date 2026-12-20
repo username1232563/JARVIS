@@ -9,7 +9,7 @@ JARVIS is a local-first Windows desktop AI assistant. It uses a React + Vite int
 - Local chat history in the current browser profile.
 - SQLite memory notes included in later chats when the memory skill is enabled.
 - Approval queue for supported local actions.
-- Restricted text-file workspace; new files require approval.
+- Restricted text-file workspace; new files require approval.\n- Search within the JARVIS workspace without scanning the rest of the PC.
 - Built-in skill registry with enable/disable controls and an audit log.
 - Local Windows text-to-speech using the installed SAPI voice.
 - Optional PC overview for CPU, RAM, disk and NVIDIA GPU metrics. Enable **PC-oversikt** in **Ferdigheter** before opening the panel. GPU metrics require `nvidia-smi`.
