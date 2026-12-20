@@ -17,6 +17,7 @@ Katalogoppføring betyr ikke automatisk at funksjonen virker. Bruk `planned` for
 
 - `speech-output`: lokal Windows SAPI-tekst-til-tale.
 - `pc-status`: les CPU-, RAM- og diskbruk, og NVIDIA GPU-status når `nvidia-smi` finnes. Ferdigheten er av som standard og må aktiveres i JARVIS.
+- `app-launcher`: åpner Notisblokk, Kalkulator, Paint og Filutforsker via en fast liste. Ferdigheten er av som standard, og hver oppstart må godkjennes i Oppgaver.
 
 ## Sikkerhetsmodell
 
@@ -25,7 +26,7 @@ Hver extension beskriver `id`, `name`, `category`, `version`, `permissions` og `
 ## Prioritert byggerekkefølge
 
 1. Desktop Runtime + Extension Manager.
-2. PC-status, appstarter, filsøk og filbehandler med begrensede mapper.
+2. Filsøk og filbehandler med begrensede mapper.
 3. Stemme inn/ut, varsler, notater, oppgaver og påminnelser.
 4. Dokumenter, PDF, OCR og medieverktøy.
 5. Nettsøk og offisielle konto-integrasjoner.
