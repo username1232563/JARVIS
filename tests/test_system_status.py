@@ -2,7 +2,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from backend.app import system_status
+from backend.app import system_status, main
+from fastapi.testclient import TestClient
 
 
 class SystemStatusTests(unittest.TestCase):
@@ -18,6 +19,19 @@ class SystemStatusTests(unittest.TestCase):
         self.assertEqual(result["memory"]["total_gb"], 16.0)
         self.assertEqual(result["disk"]["percent"], 40.0)
         self.assertIsNone(result["gpu"])
+
+    def test_system_endpoint_is_disabled_until_skill_is_enabled(self):
+        with patch.object(main, "is_skill_enabled", return_value=False):
+            with TestClient(main.app) as client:
+                response = client.get("/api/system/status")
+        self.assertEqual(response.status_code, 403)
+
+    def test_system_endpoint_returns_metrics_when_enabled(self):
+        with patch.object(main, "is_skill_enabled", return_value=True), patch.object(main, "get_system_status", return_value={"cpu_percent": 5.0}):
+            with TestClient(main.app) as client:
+                response = client.get("/api/system/status")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["cpu_percent"], 5.0)
 
     @patch.object(system_status.subprocess, "run")
     def test_nvidia_query_uses_fixed_read_only_arguments(self, run):
