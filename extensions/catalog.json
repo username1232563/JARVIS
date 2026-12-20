@@ -321,9 +321,9 @@
       "id": "speech-output",
       "name": "Tekst til tale",
       "category": "voice",
-      "description": "Les svar høyt med lokal talesyntese.",
+      "description": "Les svar høyt med lokal Windows SAPI-talesyntese. Tilgjengelig fra Les opp-knappen under AI-svar.",
       "version": "0.1.0",
-      "status": "planned",
+      "status": "implemented",
       "enabled_by_default": false,
       "permissions": [
         "audio.speak"
