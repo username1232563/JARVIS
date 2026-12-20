@@ -55,6 +55,19 @@ class ChatContextTests(unittest.TestCase):
         self.assertEqual([event.get("token") for event in events if "token" in event], ["Hei", " verden"])
         self.assertTrue(events[-1]["done"])
 
+    def test_voice_speak_endpoint_calls_local_engine(self):
+        with patch.object(main, "speak_text") as speak:
+            with TestClient(main.app) as client:
+                response = client.post("/api/voice/speak", json={"text": "Hei JARVIS"})
+        self.assertEqual(response.status_code, 200)
+        speak.assert_called_once_with("Hei JARVIS")
+        self.assertEqual(response.json()["status"], "spoken")
+
+    def test_voice_speak_rejects_empty_text(self):
+        with TestClient(main.app) as client:
+            response = client.post("/api/voice/speak", json={"text": " "})
+        self.assertEqual(response.status_code, 422)
+
     def test_chat_request_limits_history_size(self):
         with self.assertRaises(ValidationError):
             ChatRequest.model_validate({
