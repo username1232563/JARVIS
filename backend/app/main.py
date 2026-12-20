@@ -11,7 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .ollama_client import OLLAMA_URL, generate_reply, get_active_model, set_active_model
-from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task)
+from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled)
 from .workspace import list_text_files, read_text_file
 
 app = FastAPI(title="JARVIS API", version="0.3.0")
@@ -182,6 +182,9 @@ async def propose_task(request: TaskCreateRequest) -> dict:
     content = request.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="Oppgaveinnholdet kan ikke være tomt.")
+    skill_id = "memory_notes" if request.task_type == "save_memory_note" else "workspace_files"
+    if not is_skill_enabled(skill_id):
+        raise HTTPException(status_code=403, detail="Denne ferdigheten er deaktivert. Aktiver den i Ferdigheter først.")
     if request.task_type == "save_memory_note":
         title = "Lagre notat i JARVIS-hukommelsen"
         payload = {"content": content}
@@ -220,13 +223,34 @@ async def cancel_proposed_task(task_id: int) -> dict:
     return {"task": task}
 
 
+@app.get("/api/skills")
+async def get_skills() -> dict:
+    return {"skills": list_skills()}
+
+
+class SkillStateRequest(BaseModel):
+    enabled: bool
+
+
+@app.post("/api/skills/{skill_id}/enabled")
+async def update_skill_state(skill_id: str, request: SkillStateRequest) -> dict:
+    skill = set_skill_enabled(skill_id, request.enabled)
+    if skill is None:
+        raise HTTPException(status_code=404, detail="Fant ikke ferdigheten.")
+    return {"skill": skill}
+
+
 @app.get("/api/files")
 async def get_workspace_files() -> dict:
+    if not is_skill_enabled("workspace_files"):
+        raise HTTPException(status_code=403, detail="Ferdigheten Tekstfiler er deaktivert.")
     return {"files": list_text_files(), "workspace": "JARVIS/workspace"}
 
 
 @app.get("/api/files/{filename}")
 async def get_workspace_file(filename: str) -> dict:
+    if not is_skill_enabled("workspace_files"):
+        raise HTTPException(status_code=403, detail="Ferdigheten Tekstfiler er deaktivert.")
     from .workspace import FILENAME_PATTERN
     if not FILENAME_PATTERN.fullmatch(filename):
         raise HTTPException(status_code=400, detail="Ugyldig filnavn.")
