@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from .ollama_client import OLLAMA_URL, generate_reply, get_active_model, set_active_model, get_http_client, close_http_client
+from .ollama_client import OLLAMA_URL, generate_reply, stream_reply, get_active_model, set_active_model, get_http_client, close_http_client
 from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events)
 from .workspace import list_text_files, read_text_file
 
@@ -59,8 +59,8 @@ async def ollama_json(path: str) -> dict:
     try:
         client = get_http_client()
         response = await client.get(f"{OLLAMA_URL}{path}", timeout=httpx.Timeout(15, connect=3))
-            response.raise_for_status()
-            return response.json()
+        response.raise_for_status()
+        return response.json()
     except httpx.ConnectError as exc:
         raise HTTPException(status_code=503, detail="Ollama kjører ikke. Start Ollama og prøv igjen.") from exc
     except httpx.HTTPStatusError as exc:
