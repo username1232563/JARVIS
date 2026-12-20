@@ -253,6 +253,7 @@ export default function App() {
 
   function clearChat() {
     if (activeChatRequest.current) activeChatRequest.current.abort();
+    activeChatRequest.current = null;
     setMessages([{ role: "assistant", content: "Samtalen er nullstilt. Hva skal vi gjøre nå?" }]);
     setResponseTiming(null);
   }
@@ -346,6 +347,7 @@ export default function App() {
       setMessages((items) => {
         const next = [...items];
         const last = next.length - 1;
+        if (activeChatRequest.current !== controller) return next;
         if (next[last]?.role === "assistant") next[last] = { ...next[last], content: error.name === "AbortError" ? (accumulated.trim() ? accumulated + "\n\n[Avbrutt]" : "Svar avbrutt.") : "Feil: " + error.message };
         return next;
       });
