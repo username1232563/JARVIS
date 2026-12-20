@@ -1,0 +1,43 @@
+{
+  "name": "jarvis-windows",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Local-first JARVIS Windows AI assistant",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "dev": "concurrently -k \"npm --prefix frontend run dev\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+    "build:ui": "npm --prefix frontend install && npm --prefix frontend run build",
+    "build:desktop": "npm run build:ui && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "electron": "^34.3.0",
+    "electron-builder": "^26.0.12",
+    "wait-on": "^8.0.3"
+  },
+  "build": {
+    "appId": "com.jarvis.localassistant",
+    "productName": "JARVIS",
+    "asar": true,
+    "directories": { "output": "release" },
+    "files": [
+      "desktop/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      { "from": "frontend/dist", "to": "ui" },
+      { "from": "backend-dist", "to": "backend" }
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "JARVIS-Setup-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "JARVIS"
+    }
+  }
+}
