@@ -29,7 +29,10 @@ This roadmap is ordered by dependency and safety.
 - [ ] Voice input/output with clear microphone and recording indicators
 - [ ] Browser automation in an isolated browser profile, with approval before submissions
 - [ ] Official OAuth integrations for email/calendar/Discord
-- [ ] Windows desktop packaging and startup controls
+- [ ] Windows desktop shell (Electron), local UI serving and controlled backend lifecycle
+- [ ] PyInstaller backend bundle and Windows installer (.exe) through CI
+- [ ] Extension Manager UI backed by the 50-entry catalog; implement and test extensions in priority order
+- [ ] Windows startup controls and signed release installer
 
 ## Safety rules
 - No arbitrary shell command execution from model output.
