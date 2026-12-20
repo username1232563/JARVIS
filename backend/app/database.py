@@ -176,6 +176,12 @@ def approve_task(task_id: int) -> dict | None:
         elif row["task_type"] == "create_workspace_file":
             file_info = create_text_file(payload.get("filename"), payload.get("content"))
             result = f"Opprettet {file_info['name']} i JARVIS-arbeidsområdet."
+        elif row["task_type"] == "launch_app":
+            app_id = payload.get("app_id")
+            if not isinstance(app_id, str):
+                raise ValueError("Oppgaven mangler en gyldig program-ID.")
+            launched = launch_approved_app(app_id)
+            result = "Åpnet " + launched["name"] + "."
         else:
             raise ValueError("Denne oppgavetypen støttes ikke.")
         db.execute(
