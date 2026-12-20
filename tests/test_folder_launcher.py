@@ -6,6 +6,8 @@ from unittest.mock import patch
 
 from backend.app import database
 from backend.app.app_launcher import open_approved_folder, list_approved_folders
+from backend.app.main import app
+from fastapi.testclient import TestClient
 
 
 class FolderLauncherTests(unittest.TestCase):
@@ -39,6 +41,14 @@ class FolderLauncherTests(unittest.TestCase):
             folders = list_approved_folders()
         self.assertEqual([item["id"] for item in folders], ["desktop", "documents", "downloads"])
         self.assertTrue(folders[2]["available"])
+
+    def test_folder_api_creates_approval_task_without_arbitrary_path(self):
+        database.set_skill_enabled("app_launcher", True)
+        with TestClient(app) as client:
+            response = client.post("/api/tasks", json={"task_type": "open_folder", "folder_id": "downloads"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["task"]["status"], "awaiting_approval")
+        self.assertIn('"folder_id": "downloads"', response.json()["task"]["payload"])
 
     @patch("backend.app.database.open_approved_folder", return_value={"name": "Nedlastinger", "status": "opened"})
     def test_folder_task_requires_approval(self, open_folder):
