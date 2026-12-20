@@ -5,6 +5,7 @@ import sqlite3
 from pathlib import Path
 
 from .workspace import create_text_file
+from .skills import list_skill_definitions
 
 def database_path() -> Path:
     base = Path(os.getenv("LOCALAPPDATA", Path.home())) / "JARVIS"
@@ -32,6 +33,18 @@ def initialize() -> None:
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS skills (
+                skill_id TEXT PRIMARY KEY,
+                enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0, 1)),
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        for skill in list_skill_definitions():
+            db.execute(
+                "INSERT OR IGNORE INTO skills(skill_id, enabled) VALUES(?, 1)",
+                (skill["id"],),
+            )
         db.execute("""
             CREATE TABLE IF NOT EXISTS tasks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -111,6 +124,10 @@ def approve_task(task_id: int) -> dict | None:
         if row["status"] != "awaiting_approval":
             raise ValueError("Oppgaven venter ikke på godkjenning.")
         payload = json.loads(row["payload"])
+        skill_id = "memory_notes" if row["task_type"] == "save_memory_note" else "workspace_files" if row["task_type"] == "create_workspace_file" else None
+        skill = db.execute("SELECT enabled FROM skills WHERE skill_id = ?", (skill_id,)).fetchone() if skill_id else None
+        if skill is None or not skill["enabled"]:
+            raise ValueError("Denne ferdigheten er deaktivert eller ikke registrert.")
         if row["task_type"] == "save_memory_note":
             content = payload.get("content")
             if not isinstance(content, str) or not content.strip():
@@ -145,3 +162,28 @@ def cancel_task(task_id: int) -> dict | None:
         )
         updated = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
         return dict(updated)
+
+
+def list_skills() -> list[dict]:
+    from .skills import list_skill_definitions
+    initialize()
+    with connect() as db:
+        states = {row["skill_id"]: bool(row["enabled"]) for row in db.execute("SELECT skill_id, enabled FROM skills")}
+    return [{**skill, "enabled": states.get(skill["id"], False)} for skill in list_skill_definitions()]
+
+
+def set_skill_enabled(skill_id: str, enabled: bool) -> dict | None:
+    from .skills import get_skill
+    if get_skill(skill_id) is None:
+        return None
+    initialize()
+    with connect() as db:
+        db.execute("UPDATE skills SET enabled = ?, updated_at = CURRENT_TIMESTAMP WHERE skill_id = ?", (1 if enabled else 0, skill_id))
+    return next((item for item in list_skills() if item["id"] == skill_id), None)
+
+
+def is_skill_enabled(skill_id: str) -> bool:
+    initialize()
+    with connect() as db:
+        row = db.execute("SELECT enabled FROM skills WHERE skill_id = ?", (skill_id,)).fetchone()
+        return bool(row["enabled"]) if row else False
