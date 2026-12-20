@@ -92,7 +92,7 @@ app.whenReady().then(async () => {
     const contentTypes = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2" };
     protocol.handle("jarvis", async (request) => {
       const url = new URL(request.url);
-      const relative = decodeURIComponent(url.pathname).replace(/^\\/+/, "") || "index.html";
+      const relative = decodeURIComponent(url.pathname).replace(/^\/+/, "") || "index.html";
       const target = path.resolve(uiRoot, relative);
       if (target !== uiRoot && !target.startsWith(uiRoot + path.sep)) return new Response("Not found", { status: 404 });
       try {
