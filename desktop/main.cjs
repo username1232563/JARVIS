@@ -1,10 +1,13 @@
-const { app, BrowserWindow, protocol, net } = require("electron");
-const { pathToFileURL } = require("node:url");
+const { app, BrowserWindow, protocol } = require("electron");
+const fs = require("node:fs/promises");
 const { spawn } = require("node:child_process");
 const http = require("node:http");
 const path = require("node:path");
 
 protocol.registerSchemesAsPrivileged([{ scheme: "jarvis", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.quit();
 
 let backend = null;
 let mainWindow = null;
@@ -79,13 +82,16 @@ app.whenReady().then(async () => {
   app.setAppUserModelId("com.jarvis.localassistant");
   if (app.isPackaged) {
     const uiRoot = path.join(process.resourcesPath, "ui");
+    const contentTypes = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2" };
     protocol.handle("jarvis", async (request) => {
       const url = new URL(request.url);
       const relative = decodeURIComponent(url.pathname).replace(/^\\/+/, "") || "index.html";
       const target = path.resolve(uiRoot, relative);
       if (target !== uiRoot && !target.startsWith(uiRoot + path.sep)) return new Response("Not found", { status: 404 });
-      try { return await net.fetch(pathToFileURL(target).toString()); }
-      catch { return new Response("Not found", { status: 404 }); }
+      try {
+        const body = await fs.readFile(target);
+        return new Response(body, { headers: { "Content-Type": contentTypes[path.extname(target).toLowerCase()] || "application/octet-stream", "X-Content-Type-Options": "nosniff" } });
+      } catch { return new Response("Not found", { status: 404 }); }
     });
   }
   startBackend();
