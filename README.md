@@ -80,7 +80,7 @@ JARVIS must not execute arbitrary shell commands or perform sensitive external a
 
 ## Product direction
 
-JARVIS is being developed as a Windows desktop application (`.exe`), not as a browser product. The desktop architecture and packaging requirements are documented in `docs/WINDOWS-DESKTOP.md`. The 50-entry extension catalog is in `extensions/catalog.json`; entries are planned until implemented, tested and permission-gated.
+JARVIS is being developed as a Windows desktop application (`.exe`), not as a browser product. The desktop architecture and packaging requirements are documented in `docs/WINDOWS-DESKTOP.md`. The 50-entry extension catalog is in `extensions/catalog.json`; entries are planned until implemented, tested and permission-gated. The local voice architecture is documented in `docs/VOICE-ENGINE.md`, and in-app AI/speech model management in `docs/MODEL-MANAGER.md`.
 
 ## Planned work
 
