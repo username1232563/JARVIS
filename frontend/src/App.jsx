@@ -5,7 +5,7 @@ const API = "http://127.0.0.1:8000";
 function taskSummary(task) {
   try {
     const payload = JSON.parse(task.payload || "{}");
-    return payload.content || payload.filename || payload.app_name || payload.app_id || "";
+    return payload.content || payload.filename || payload.app_name || payload.app_id || payload.folder_name || payload.folder_id || "";
   } catch {
     return "";
   }
@@ -47,6 +47,7 @@ export default function App() {
   const [taskDraft, setTaskDraft] = useState("");
   const [taskStatus, setTaskStatus] = useState("");
   const [approvedApps, setApprovedApps] = useState([]);
+  const [approvedFolders, setApprovedFolders] = useState([]);
   const [showSkills, setShowSkills] = useState(false);
   const [skills, setSkills] = useState([]);
   const [skillStatus, setSkillStatus] = useState("");
@@ -177,8 +178,7 @@ export default function App() {
     } catch (error) { setFileStatus(error.message); }
   }
 
-  async function searchFiles(event) {
-    event.preventDefault();
+  async function searchFiles(event) {    event.preventDefault();
     const query = fileSearchQuery.trim();
     if (!query) return;
     setFileSearchResults([]);
@@ -224,6 +224,28 @@ export default function App() {
       if (!response.ok) throw new Error(data.detail || "Kunne ikke hente programmer");
       setApprovedApps(data.apps || []);
       setTaskStatus("");
+    } catch (error) { setTaskStatus(error.message); }
+  }
+
+  async function loadApprovedFolders() {
+    try {
+      const response = await fetch(API + "/api/folders");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke hente mapper");
+      setApprovedFolders(data.folders || []);
+    } catch (error) { setTaskStatus(error.message); }
+  }
+
+  async function requestFolderOpen(folder) {
+    try {
+      const response = await fetch(API + "/api/tasks", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task_type: "open_folder", folder_id: folder.id })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke opprette mappeoppgave");
+      setTasks((items) => [data.task, ...items]);
+      setTaskStatus(folder.name + " venter på godkjenning.");
     } catch (error) { setTaskStatus(error.message); }
   }
 
@@ -357,8 +379,7 @@ export default function App() {
       const decoder = new TextDecoder();
       let buffer = "";
       const handleLine = (line) => {
-        if (!line.trim()) return;
-        const event = JSON.parse(line);
+        if (!line.trim()) return;        const event = JSON.parse(line);
         if (event.error) throw new Error(event.error);
         if (typeof event.token === "string") {
           if (firstTokenAt === null) firstTokenAt = performance.now();
@@ -445,7 +466,7 @@ export default function App() {
         <button className="nav-item" onClick={() => { setShowVoice(!showVoice); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); loadVoices(); }}>♫ <span>Stemme</span></button>
         <button className="nav-item" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); }}>◈ <span>AI-modeller</span></button>
         <button className="nav-item" onClick={() => { setShowMemory(!showMemory); setShowModels(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); loadMemory(); }}>✧ <span>Hukommelse</span></button>
-        <button className="nav-item" onClick={() => { setShowTasks(!showTasks); setShowModels(false); setShowMemory(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); loadTasks(); loadApprovedApps(); }}>✓ <span>Oppgaver</span></button>
+        <button className="nav-item" onClick={() => { setShowTasks(!showTasks); setShowModels(false); setShowMemory(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); loadTasks(); loadApprovedApps(); loadApprovedFolders(); }}>✓ <span>Oppgaver</span></button>
         <button className="nav-item" onClick={() => { setShowSkills(!showSkills); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowFiles(false); setShowSystem(false); loadSkills(); }}>⌘ <span>Ferdigheter</span></button>
         <button className="nav-item" onClick={() => { setShowFiles(!showFiles); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowSystem(false); setSelectedFile(null); loadFiles(); }}>▤ <span>Filer</span></button>
         <button className="nav-item" disabled>⚙ <span>Automatisering · kommer</span></button>
@@ -503,6 +524,8 @@ export default function App() {
           <p className="muted">Alle handlinger venter på godkjenning. Appstarter åpner bare programmer fra en fast, begrenset liste.</p>
           <div className="section-heading"><div><span className="eyebrow">GODKJENTE WINDOWS-APPER</span><h2>Åpne et program</h2></div><button className="secondary-button" onClick={loadApprovedApps}>Oppdater</button></div>
           <div className="model-list">{approvedApps.map((app) => <div className="model-row" key={app.id}><div><strong>{app.name}</strong><small>{app.available ? "Tilgjengelig på denne PC-en" : "Ikke funnet på denne PC-en"}</small></div><button className="selected-button" disabled={!app.available} onClick={() => requestAppLaunch(app)}>Be om å åpne</button></div>)}{approvedApps.length === 0 && <p className="muted">Aktiver Appstarter under Ferdigheter og trykk Oppdater.</p>}</div>
+          <div className="section-heading"><div><span className="eyebrow">GODKJENTE MAPPER</span><h2>Åpne en mappe</h2></div><button className="secondary-button" onClick={loadApprovedFolders}>Oppdater</button></div>
+          <div className="model-list">{approvedFolders.map((folder) => <div className="model-row" key={folder.id}><div><strong>{folder.name}</strong><small>{folder.available ? "Tilgjengelig på denne PC-en" : "Mappen finnes ikke"}</small></div><button className="selected-button" disabled={!folder.available} onClick={() => requestFolderOpen(folder)}>Be om å åpne</button></div>)}{approvedFolders.length === 0 && <p className="muted">Aktiver Appstarter og trykk Oppdater.</p>}</div>
           <form className="model-form" onSubmit={createTask}><input value={taskDraft} onChange={(e) => setTaskDraft(e.target.value)} placeholder="Hva skal JARVIS lagre i hukommelsen?" aria-label="Oppgaveinnhold" /><button type="submit" disabled={!taskDraft.trim()}>Opprett oppgave</button></form>
           {taskStatus && <p className="model-status">{taskStatus}</p>}
           <div className="model-list">{tasks.map((task) => <div className="model-row" key={task.id}><div><strong>{task.title}</strong><small>{taskSummary(task)} · {task.status === "awaiting_approval" ? "Venter på godkjenning" : task.status === "completed" ? "Fullført" : task.status === "failed" ? "Feilet" : "Avbrutt"}</small></div>{task.status === "awaiting_approval" && <div className="model-actions"><button className="selected-button" onClick={() => updateTask(task.id, "approve")}>Godkjenn</button><button className="delete-button" onClick={() => updateTask(task.id, "cancel")}>Avbryt</button></div>}</div>)}{tasks.length === 0 && <p className="muted">Ingen oppgaver ennå.</p>}</div>
