@@ -1,0 +1,685 @@
+{
+  "schema_version": 1,
+  "product": "JARVIS",
+  "description": "Katalog over 50 planlagte utvidelser. En oppføring er ikke aktiv før den har implementert handler, tester og eksplisitt tillatelsesflyt.",
+  "policy": {
+    "default_enabled": false,
+    "third_party_code": false,
+    "approval_required_for": [
+      "external_messages",
+      "phone_calls",
+      "sms",
+      "file_overwrite_or_delete",
+      "software_installation",
+      "publishing",
+      "payments",
+      "account_changes"
+    ],
+    "secrets_storage": "Windows Credential Manager"
+  },
+  "extensions": [
+    {
+      "id": "pc-status",
+      "name": "PC-oversikt",
+      "category": "system",
+      "description": "Vis CPU, RAM, disk og GPU-status.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "read.system"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "app-launcher",
+      "name": "Appstarter",
+      "category": "system",
+      "description": "Åpne godkjente Windows-programmer.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "apps.launch"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "window-manager",
+      "name": "Vindushåndtering",
+      "category": "system",
+      "description": "Bytt mellom og organiser åpne vinduer.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "windows.manage"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "file-search",
+      "name": "Filsøk",
+      "category": "system",
+      "description": "Søk etter filer i mapper brukeren har gitt tilgang til.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "files.search"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "file-manager",
+      "name": "Filbehandler",
+      "category": "system",
+      "description": "Opprett, flytt og organiser filer med bekreftelse.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "files.manage"
+      ],
+      "requires_approval": true
+    },
+    {
+      "id": "clipboard",
+      "name": "Utklippstavle",
+      "category": "system",
+      "description": "Les eller skriv utklippstavlen etter tillatelse.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "clipboard.read"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "screenshots",
+      "name": "Skjermbilder",
+      "category": "system",
+      "description": "Ta skjermbilder etter tydelig brukerhandling.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "screen.capture"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "notifications",
+      "name": "Varsler",
+      "category": "system",
+      "description": "Vis lokale Windows-varsler.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "notifications.show"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "volume-control",
+      "name": "Lydkontroll",
+      "category": "system",
+      "description": "Juster systemvolum.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "audio.volume"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "display-control",
+      "name": "Skjermkontroll",
+      "category": "system",
+      "description": "Vis skjerminfo og støttede lysstyrkevalg.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "display.control"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "notes",
+      "name": "Notater",
+      "category": "productivity",
+      "description": "Lagre og søk i lokale notater.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "notes.read"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "tasks",
+      "name": "Oppgaver",
+      "category": "productivity",
+      "description": "Opprett, prioriter og fullfør oppgaver.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "tasks.manage"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "calendar",
+      "name": "Kalender",
+      "category": "productivity",
+      "description": "Administrer lokal kalender med godkjenning.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "calendar.manage"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "reminders",
+      "name": "Påminnelser",
+      "category": "productivity",
+      "description": "Planlegg lokale påminnelser.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "reminders.manage"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "timer",
+      "name": "Nedtelling",
+      "category": "productivity",
+      "description": "Start og administrer tidtakere.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "timer.manage"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "alarm",
+      "name": "Alarm",
+      "category": "productivity",
+      "description": "Opprett lokale alarmer.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "alarm.manage"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "documents",
+      "name": "Dokumenter",
+      "category": "productivity",
+      "description": "Les og opprett dokumenter i valgte mapper.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "documents.manage"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "pdf-tools",
+      "name": "PDF-verktøy",
+      "category": "productivity",
+      "description": "Søk, trekk ut tekst og organiser PDF-filer.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "pdf.read"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "spreadsheets",
+      "name": "Regneark",
+      "category": "productivity",
+      "description": "Les og lag regneark med godkjenning.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "sheets.manage"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "presentations",
+      "name": "Presentasjoner",
+      "category": "productivity",
+      "description": "Lag presentasjonsutkast fra brukerens innhold.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "slides.create"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "email-drafts",
+      "name": "E-postutkast",
+      "category": "productivity",
+      "description": "Skriv og organiser utkast; sending krever godkjenning.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "email.draft"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "contacts",
+      "name": "Kontakter",
+      "category": "productivity",
+      "description": "Slå opp kontakter i en autorisert kontaktkilde.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "contacts.read"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "voice-input",
+      "name": "Stemmestyring",
+      "category": "voice",
+      "description": "Gjør tale om til tekst etter mikrofontillatelse.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "microphone.use"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "speech-output",
+      "name": "Tekst til tale",
+      "category": "voice",
+      "description": "Les svar høyt med lokal talesyntese.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "audio.speak"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "wake-word",
+      "name": "Aktiveringsord",
+      "category": "voice",
+      "description": "Valgfritt lokalt aktiveringsord med synlig mikrofonstatus.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "microphone.wakeword"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "transcription",
+      "name": "Lydtranskribering",
+      "category": "voice",
+      "description": "Transkriber lydfiler brukeren velger.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "audio.transcribe"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "image-tools",
+      "name": "Bildeverktøy",
+      "category": "media",
+      "description": "Sorter, konverter og analyser valgte bilder.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "media.images"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "audio-tools",
+      "name": "Lydverktøy",
+      "category": "media",
+      "description": "Konverter og klipp lydfiler brukeren eier.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "media.audio"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "video-editor",
+      "name": "Videoassistent",
+      "category": "media",
+      "description": "Lag redigeringsplaner og behandle valgte videofiler.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "media.video"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "media-library",
+      "name": "Mediebibliotek",
+      "category": "media",
+      "description": "Indekser valgte bilder, lyd og video lokalt.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "media.index"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "screen-recording",
+      "name": "Skjermopptak",
+      "category": "media",
+      "description": "Ta opp skjermen etter synlig samtykke.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "screen.record"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "web-research",
+      "name": "Nettsøk",
+      "category": "web",
+      "description": "Søk på nettet og oppsummer kilder.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "web.search"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "browser-control",
+      "name": "Nettleserassistent",
+      "category": "web",
+      "description": "Hjelp med nettsider; innsendinger krever godkjenning.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "browser.control"
+      ],
+      "requires_approval": true
+    },
+    {
+      "id": "downloads",
+      "name": "Nedlastinger",
+      "category": "web",
+      "description": "Organiser nedlastede filer og sjekk filtype.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "downloads.manage"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "bookmarks",
+      "name": "Bokmerker",
+      "category": "web",
+      "description": "Lagre og søk i bokmerker.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "bookmarks.manage"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "email",
+      "name": "E-postintegrasjon",
+      "category": "communication",
+      "description": "Koble til e-post med offisiell OAuth; sending bekreftes.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "email.connect"
+      ],
+      "requires_approval": true
+    },
+    {
+      "id": "discord",
+      "name": "Discord-integrasjon",
+      "category": "communication",
+      "description": "Les og send meldinger via autorisert bot/API.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "discord.connect"
+      ],
+      "requires_approval": true
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram-integrasjon",
+      "category": "communication",
+      "description": "Bruk autorisert Telegram-integrasjon.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "telegram.connect"
+      ],
+      "requires_approval": true
+    },
+    {
+      "id": "phone-calls",
+      "name": "Telefonsamtaler",
+      "category": "communication",
+      "description": "Start samtaler via støttet telefoni-leverandør etter bekreftelse.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "phone.call"
+      ],
+      "requires_approval": true
+    },
+    {
+      "id": "sms",
+      "name": "SMS",
+      "category": "communication",
+      "description": "Send SMS via støttet leverandør etter bekreftelse.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "sms.send"
+      ],
+      "requires_approval": true
+    },
+    {
+      "id": "call-notes",
+      "name": "Samtalenotater",
+      "category": "communication",
+      "description": "Lag notater fra brukerens egne samtalereferater.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "calls.notes"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "translation",
+      "name": "Oversetter",
+      "category": "intelligence",
+      "description": "Oversett tekst lokalt eller via valgt tjeneste.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "language.translate"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "ocr",
+      "name": "Tekstgjenkjenning",
+      "category": "intelligence",
+      "description": "Hent tekst fra bilder og skannede dokumenter.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "ocr.process"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "coding",
+      "name": "Kodeassistent",
+      "category": "intelligence",
+      "description": "Forklar, skriv og gjennomgå kode i valgt prosjekt.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "code.read"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "git-assistant",
+      "name": "Git-assistent",
+      "category": "intelligence",
+      "description": "Vis endringer og foreslå commits; push krever godkjenning.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "git.manage"
+      ],
+      "requires_approval": true
+    },
+    {
+      "id": "weather",
+      "name": "Vær",
+      "category": "intelligence",
+      "description": "Hent værdata fra valgt kilde.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "weather.read"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "maps",
+      "name": "Kart og ruter",
+      "category": "intelligence",
+      "description": "Finn steder og planlegg ruter via karttjeneste.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "maps.read"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "backup",
+      "name": "Sikkerhetskopi",
+      "category": "security",
+      "description": "Lag og verifiser lokale sikkerhetskopier.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "backup.manage"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "security-center",
+      "name": "Sikkerhetssenter",
+      "category": "security",
+      "description": "Vis sikkerhetsstatus og varsle om risikofiler.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "security.read"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "credential-vault",
+      "name": "Hemmelighetslager",
+      "category": "security",
+      "description": "Lagre integrasjonstokener kryptert i Windows Credential Manager.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "secrets.manage"
+      ],
+      "requires_approval": false
+    },
+    {
+      "id": "smart-home",
+      "name": "Smarthjem",
+      "category": "smart-home",
+      "description": "Styr kompatible enheter via autorisert hub.",
+      "version": "0.1.0",
+      "status": "planned",
+      "enabled_by_default": false,
+      "permissions": [
+        "home.control"
+      ],
+      "requires_approval": false
+    }
+  ]
+}
