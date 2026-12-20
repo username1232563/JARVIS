@@ -15,7 +15,7 @@ from .ollama_client import OLLAMA_URL, generate_reply, stream_reply, get_active_
 from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events)
 from .workspace import list_text_files, read_text_file
 from .voice import voice_status, speak_text
-from .system_status import get_system_status
+from .system_status import get_system_status\nfrom .app_launcher import list_approved_apps
 import asyncio
 
 @asynccontextmanager
@@ -206,9 +206,9 @@ async def delete_model(model_name: str) -> dict:
         raise HTTPException(status_code=400, detail=f"Kunne ikke slette modellen (HTTP {exc.response.status_code}).") from exc
 
 class TaskCreateRequest(BaseModel):
-    task_type: str = Field(pattern="^(save_memory_note|create_workspace_file)$")
+    task_type: str = Field(pattern="^(save_memory_note|create_workspace_file|launch_app)$")
     content: str = Field(min_length=1, max_length=100000)
-    filename: str | None = Field(default=None, max_length=84)
+    filename: str | None = Field(default=None, max_length=84)\n    app_id: str | None = Field(default=None, max_length=32)
 
 
 class MemoryNoteRequest(BaseModel):
@@ -241,7 +241,7 @@ async def remove_memory(note_id: int) -> dict:
     return {"status": "deleted", "id": note_id}
 
 
-@app.get("/api/tasks")
+@app.get("/api/apps")\nasync def get_approved_apps() -> dict:\n    if not is_skill_enabled("app_launcher"):\n        raise HTTPException(status_code=403, detail="Ferdigheten Appstarter er deaktivert.")\n    return {"apps": await asyncio.to_thread(list_approved_apps)}\n\n\n@app.get("/api/tasks")
 async def get_tasks() -> dict:
     return {"tasks": list_tasks()}
 
@@ -251,7 +251,7 @@ async def propose_task(request: TaskCreateRequest) -> dict:
     content = request.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="Oppgaveinnholdet kan ikke være tomt.")
-    skill_id = "memory_notes" if request.task_type == "save_memory_note" else "workspace_files"
+    skill_id = "memory_notes" if request.task_type == "save_memory_note" else "workspace_files" if request.task_type == "create_workspace_file" else "app_launcher"
     if not is_skill_enabled(skill_id):
         raise HTTPException(status_code=403, detail="Denne ferdigheten er deaktivert. Aktiver den i Ferdigheter først.")
     if request.task_type == "save_memory_note":
