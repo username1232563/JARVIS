@@ -14,6 +14,8 @@ from pydantic import BaseModel, Field
 from .ollama_client import OLLAMA_URL, generate_reply, stream_reply, get_active_model, set_active_model, get_http_client, close_http_client
 from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events)
 from .workspace import list_text_files, read_text_file
+from .voice import voice_status, speak_text
+import asyncio
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -65,6 +67,27 @@ async def ollama_json(path: str) -> dict:
         raise HTTPException(status_code=503, detail="Ollama kjører ikke. Start Ollama og prøv igjen.") from exc
     except httpx.HTTPStatusError as exc:
         raise HTTPException(status_code=502, detail=f"Ollama svarte med HTTP {exc.response.status_code}.") from exc
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2500)
+
+
+@app.get("/api/voice/status")
+async def get_voice_status() -> dict:
+    return voice_status()
+
+
+@app.post("/api/voice/speak")
+async def speak(request: SpeakRequest) -> dict:
+    text = request.text.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Teksten kan ikke være tom.")
+    try:
+        await asyncio.to_thread(speak_text, text)
+        return {"status": "spoken", "characters": len(text)}
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.get("/api/health")
