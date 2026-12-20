@@ -25,6 +25,9 @@ export default function App() {
   const [tasks, setTasks] = useState([]);
   const [taskDraft, setTaskDraft] = useState("");
   const [taskStatus, setTaskStatus] = useState("");
+  const [showSkills, setShowSkills] = useState(false);
+  const [skills, setSkills] = useState([]);
+  const [skillStatus, setSkillStatus] = useState("");
 
   async function refreshModels() {
     try {
@@ -39,6 +42,28 @@ export default function App() {
 
   useEffect(() => { refreshModels(); loadMemory(); loadTasks(); }, []);
   useEffect(() => { localStorage.setItem("jarvis-chat-history", JSON.stringify(messages.slice(-100))); }, [messages]);
+
+  async function loadSkills() {
+    try {
+      const response = await fetch(API + "/api/skills");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke hente ferdigheter");
+      setSkills(data.skills || []);
+    } catch (error) { setSkillStatus(error.message); }
+  }
+
+  async function toggleSkill(skill) {
+    try {
+      const response = await fetch(API + "/api/skills/" + skill.id + "/enabled", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !skill.enabled })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke endre ferdighet");
+      setSkills((items) => items.map((item) => item.id === skill.id ? data.skill : item));
+      setSkillStatus(data.skill.name + (data.skill.enabled ? " er aktivert." : " er deaktivert."));
+    } catch (error) { setSkillStatus(error.message); }
+  }
 
   async function loadTasks() {
     try {
@@ -168,15 +193,23 @@ export default function App() {
         <div className="brand"><span className="brand-mark">J</span><div><strong>JARVIS</strong><small>PERSONAL AI</small></div></div>
         <div className="nav-label">ARBEIDSOMRÅDE</div>
         <button className="nav-item active">⌂ <span>Oversikt</span></button>
-        <button className="nav-item" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); }}>◈ <span>AI-modeller</span></button>
-        <button className="nav-item" onClick={() => { setShowMemory(!showMemory); setShowModels(false); setShowTasks(false); loadMemory(); }}>✧ <span>Hukommelse</span></button>
-        <button className="nav-item" onClick={() => { setShowTasks(!showTasks); setShowModels(false); setShowMemory(false); loadTasks(); }}>✓ <span>Oppgaver</span></button>
+        <button className="nav-item" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); }}>◈ <span>AI-modeller</span></button>
+        <button className="nav-item" onClick={() => { setShowMemory(!showMemory); setShowModels(false); setShowTasks(false); setShowSkills(false); loadMemory(); }}>✧ <span>Hukommelse</span></button>
+        <button className="nav-item" onClick={() => { setShowTasks(!showTasks); setShowModels(false); setShowMemory(false); setShowSkills(false); loadTasks(); }}>✓ <span>Oppgaver</span></button>
+        <button className="nav-item" onClick={() => { setShowSkills(!showSkills); setShowModels(false); setShowMemory(false); setShowTasks(false); loadSkills(); }}>⌘ <span>Ferdigheter</span></button>
         <button className="nav-item" disabled>▤ <span>Filer · kommer</span></button>
         <button className="nav-item" disabled>⚙ <span>Automatisering · kommer</span></button>
         <div className="sidebar-bottom"><span className="status-dot" /> Lokal AI · Privat på PC-en</div>
       </aside>
       <section className="main-panel">
         <header className="topbar"><div><span className="eyebrow">PERSONLIG ASSISTENT</span><h1>Kontrollsenter</h1></div><div className="connection"><span className="status-dot" />{status}</div></header>
+        {showSkills && <section className="models-card">
+          <div className="section-heading"><div><span className="eyebrow">SKILL ENGINE · MODULER</span><h2>JARVIS-ferdigheter</h2></div><button className="secondary-button" onClick={loadSkills}>Oppdater</button></div>
+          <p className="muted">Ferdigheter er separate, registrerte moduler. Du kan slå dem av og på. Deaktiverte ferdigheter kan ikke utføre nye oppgaver, heller ikke oppgaver som allerede venter på godkjenning.</p>
+          {skillStatus && <p className="model-status">{skillStatus}</p>}
+          <div className="model-list">{skills.map((skill) => <div className="model-row" key={skill.id}><div><strong>{skill.name} {skill.enabled ? "· Aktiv" : "· Deaktivert"}</strong><small>{skill.description}<br />Tillatelser: {skill.permissions.join(", ")}</small></div><button className={skill.enabled ? "delete-button" : "selected-button"} onClick={() => toggleSkill(skill)}>{skill.enabled ? "Deaktiver" : "Aktiver"}</button></div>)}{skills.length === 0 && <p className="muted">Ingen ferdigheter registrert.</p>}</div>
+          <p className="privacy-note">Bare innebygde og gjennomgåtte ferdigheter vises her. Eksterne moduler kan ikke installeres eller kjøre vilkårlig kode ennå.</p>
+        </section>}
         {showTasks && <section className="models-card">
           <div className="section-heading"><div><span className="eyebrow">TASK ENGINE · GODKJENNING</span><h2>JARVIS-oppgaver</h2></div><button className="secondary-button" onClick={loadTasks}>Oppdater</button></div>
           <p className="muted">Oppgaver blir ikke utført før du trykker Godkjenn. Foreløpig kan JARVIS lagre et notat i sin lokale hukommelse.</p>
@@ -201,7 +234,7 @@ export default function App() {
         </section>}
         <section className="welcome-card"><div><span className="eyebrow">JARVIS CORE · VERSJON 0.3</span><h2>Hva skal vi få gjort?</h2><p>Din lokale AI-assistent. Bygges ut med modeller, hukommelse og verktøy.</p></div><div className="orb"><span /></div></section>
         <section className="chat-card">
-          <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><div className="chat-actions"><button className="secondary-button" onClick={clearChat}>Ny samtale</button><button className="model-tag model-button" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); }}>{activeModel}</button></div></div>
+          <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><div className="chat-actions"><button className="secondary-button" onClick={clearChat}>Ny samtale</button><button className="model-tag model-button" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); }}>{activeModel}</button></div></div>
           <div className="messages" aria-live="polite">{messages.map((item, index) => <div className={`message ${item.role}`} key={index}><span className="message-label">{item.role === "user" ? "DEG" : "JARVIS"}</span><p>{item.content}</p></div>)}{busy && <div className="message assistant"><span className="message-label">JARVIS</span><p className="thinking">Tenker…</p></div>}</div>
           <form className="composer" onSubmit={sendMessage}><input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Skriv en melding til JARVIS…" aria-label="Melding til JARVIS" /><button type="submit" disabled={busy || !message.trim()}>{busy ? "…" : "Send"}</button></form>
           <p className="privacy-note">Samtalehistorikken lagres lokalt i nettleseren. JARVIS bruker Ollama lokalt.</p>
