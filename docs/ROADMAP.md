@@ -10,6 +10,7 @@ This roadmap is ordered by dependency and safety.
 - [x] Browser-local chat history
 
 ## Next engineering milestones
+- [x] SQLite settings and user-managed memory notes
 - [ ] SQLite conversation store, searchable history and explicit memory controls
 - [ ] Persist active model and app preferences across restarts
 - [ ] Automated backend and frontend tests in GitHub Actions
