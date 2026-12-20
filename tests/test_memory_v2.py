@@ -28,6 +28,13 @@ class MemoryV2Tests(unittest.TestCase):
         self.assertEqual(search_notes("prosjekt")[0]["id"], note["id"])
         self.assertEqual(list_notes()[0]["id"], note["id"])
 
+    def test_pinned_notes_are_prioritized_in_ai_context(self):
+        older = database.add_memory_note("Important pinned detail")
+        update_metadata(older["id"], [], True)
+        database.add_memory_note("Newer ordinary detail")
+        notes = database.get_chat_memory_notes(2)
+        self.assertEqual(notes[0]["content"], "Important pinned detail")
+
     def test_metadata_rejects_non_text_tags(self):
         note = database.add_memory_note("Et notat")
         with self.assertRaises(ValueError):
