@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from .ollama_client import OLLAMA_URL, generate_reply, get_active_model, set_active_model
 from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task)
+from .workspace import list_text_files, read_text_file
 
 app = FastAPI(title="JARVIS API", version="0.3.0")
 app.add_middleware(
@@ -142,8 +143,9 @@ async def delete_model(model_name: str) -> dict:
         raise HTTPException(status_code=400, detail=f"Kunne ikke slette modellen (HTTP {exc.response.status_code}).") from exc
 
 class TaskCreateRequest(BaseModel):
-    task_type: str = Field(pattern="^save_memory_note$")
-    content: str = Field(min_length=1, max_length=2000)
+    task_type: str = Field(pattern="^(save_memory_note|create_workspace_file)$")
+    content: str = Field(min_length=1, max_length=100000)
+    filename: str | None = Field(default=None, max_length=84)
 
 
 class MemoryNoteRequest(BaseModel):
@@ -180,10 +182,18 @@ async def propose_task(request: TaskCreateRequest) -> dict:
     content = request.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="Oppgaveinnholdet kan ikke være tomt.")
+    if request.task_type == "save_memory_note":
+        title = "Lagre notat i JARVIS-hukommelsen"
+        payload = {"content": content}
+    else:
+        if not request.filename:
+            raise HTTPException(status_code=400, detail="Filnavn mangler.")
+        title = "Opprett tekstfil: " + request.filename
+        payload = {"filename": request.filename, "content": content}
     task = create_task(
         request.task_type,
-        "Lagre notat i JARVIS-hukommelsen",
-        json.dumps({"content": content}, ensure_ascii=False),
+        title,
+        json.dumps(payload, ensure_ascii=False),
     )
     return {"task": task}
 
@@ -208,3 +218,21 @@ async def cancel_proposed_task(task_id: int) -> dict:
     if task is None:
         raise HTTPException(status_code=404, detail="Fant ikke oppgaven.")
     return {"task": task}
+
+
+@app.get("/api/files")
+async def get_workspace_files() -> dict:
+    return {"files": list_text_files(), "workspace": "JARVIS/workspace"}
+
+
+@app.get("/api/files/{filename}")
+async def get_workspace_file(filename: str) -> dict:
+    from .workspace import FILENAME_PATTERN
+    if not FILENAME_PATTERN.fullmatch(filename):
+        raise HTTPException(status_code=400, detail="Ugyldig filnavn.")
+    try:
+        return read_text_file(filename)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
