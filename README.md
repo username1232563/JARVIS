@@ -7,6 +7,8 @@ JARVIS is a local-first personal AI assistant for Windows. The current stack is 
 - Local chat through Ollama.
 - Conversation context is sent with each chat request.
 - Chat history is saved in the browser on the current device.
+- SQLite stores approved memory notes and the active model selection across backend restarts.
+- Memory notes can be viewed, added and deleted in the dashboard; saved notes are included as context in later chats.
 - Model manager: list installed models, download models with live progress, choose the active model and remove inactive models.
 - API health status and clear connection errors.
 - Localhost-only backend defaults and explicit confirmation before deleting a model.
@@ -60,6 +62,7 @@ $env:JARVIS_OLLAMA_URL = "http://127.0.0.1:11434"
 
 - `GET /api/health` — backend and Ollama status.
 - `POST /api/chat` — chat with recent conversation context.
+- `GET /api/memory`, `POST /api/memory`, `DELETE /api/memory/{id}` — manage user-approved memory notes.
 - `GET /api/models` — list installed models.
 - `POST /api/models/pull` — stream model download progress.
 - `POST /api/models/active` — choose an installed model.
