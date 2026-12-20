@@ -33,7 +33,10 @@ export default function App() {
     } catch { setStatus("Ollama er ikke tilgjengelig"); setModels([]); }
   }
 
-  useEffect(() => { refreshModels(); loadMemory(); }, []);\n  useEffect(() => { localStorage.setItem("jarvis-chat-history", JSON.stringify(messages.slice(-100))); }, [messages]);\n\n  async function loadMemory() {
+  useEffect(() => { refreshModels(); loadMemory(); }, []);
+  useEffect(() => { localStorage.setItem("jarvis-chat-history", JSON.stringify(messages.slice(-100))); }, [messages]);
+
+  async function loadMemory() {
     try { const response = await fetch(`${API}/api/memory`); const data = await response.json(); if (response.ok) setMemoryNotes(data.notes || []); }
     catch { setMemoryStatus("Kunne ikke hente hukommelsen."); }
   }
