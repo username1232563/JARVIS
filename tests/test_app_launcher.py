@@ -5,6 +5,8 @@ from unittest.mock import patch
 
 from backend.app import database
 from backend.app.app_launcher import launch_approved_app
+from backend.app.main import app
+from fastapi.testclient import TestClient
 
 
 class AppLauncherTests(unittest.TestCase):
@@ -45,6 +47,13 @@ class AppLauncherTests(unittest.TestCase):
         completed = database.approve_task(task["id"])
         self.assertEqual(completed["status"], "completed")
         launch.assert_called_once_with("notepad")
+
+    def test_launcher_is_disabled_by_default_on_fresh_database(self):
+        database.set_skill_enabled("app_launcher", False)
+        self.assertFalse(database.is_skill_enabled("app_launcher"))
+        with TestClient(app) as client:
+            response = client.get("/api/apps")
+        self.assertEqual(response.status_code, 403)
 
     def test_app_launch_task_is_blocked_when_skill_disabled(self):
         database.set_skill_enabled("app_launcher", False)
