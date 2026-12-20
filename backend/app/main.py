@@ -15,6 +15,7 @@ from .ollama_client import OLLAMA_URL, generate_reply, stream_reply, get_active_
 from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events)
 from .workspace import list_text_files, read_text_file
 from .voice import voice_status, speak_text
+from .system_status import get_system_status
 import asyncio
 
 @asynccontextmanager
@@ -88,6 +89,13 @@ async def speak(request: SpeakRequest) -> dict:
         return {"status": "spoken", "characters": len(text)}
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/system/status")
+async def system_status() -> dict:
+    if not is_skill_enabled("pc_status"):
+        raise HTTPException(status_code=403, detail="Ferdigheten PC-oversikt er deaktivert.")
+    return await asyncio.to_thread(get_system_status)
 
 
 @app.get("/api/health")
