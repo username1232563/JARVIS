@@ -15,7 +15,8 @@ from .ollama_client import OLLAMA_URL, generate_reply, stream_reply, get_active_
 from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events)
 from .workspace import list_text_files, read_text_file
 from .voice import voice_status, speak_text
-from .system_status import get_system_status\nfrom .app_launcher import list_approved_apps
+from .system_status import get_system_status
+from .app_launcher import list_approved_apps
 import asyncio
 
 @asynccontextmanager
@@ -207,7 +208,7 @@ async def delete_model(model_name: str) -> dict:
 
 class TaskCreateRequest(BaseModel):
     task_type: str = Field(pattern="^(save_memory_note|create_workspace_file|launch_app)$")
-    content: str = Field(min_length=1, max_length=100000)
+    content: str = Field(default="", max_length=100000)
     filename: str | None = Field(default=None, max_length=84)\n    app_id: str | None = Field(default=None, max_length=32)
 
 
@@ -241,7 +242,14 @@ async def remove_memory(note_id: int) -> dict:
     return {"status": "deleted", "id": note_id}
 
 
-@app.get("/api/apps")\nasync def get_approved_apps() -> dict:\n    if not is_skill_enabled("app_launcher"):\n        raise HTTPException(status_code=403, detail="Ferdigheten Appstarter er deaktivert.")\n    return {"apps": await asyncio.to_thread(list_approved_apps)}\n\n\n@app.get("/api/tasks")
+@app.get("/api/apps")
+async def get_approved_apps() -> dict:
+    if not is_skill_enabled("app_launcher"):
+        raise HTTPException(status_code=403, detail="Ferdigheten Appstarter er deaktivert.")
+    return {"apps": await asyncio.to_thread(list_approved_apps)}
+
+
+@app.get("/api/tasks")
 async def get_tasks() -> dict:
     return {"tasks": list_tasks()}
 
@@ -249,7 +257,7 @@ async def get_tasks() -> dict:
 @app.post("/api/tasks")
 async def propose_task(request: TaskCreateRequest) -> dict:
     content = request.content.strip()
-    if not content:
+    if request.task_type != "launch_app" and not content:
         raise HTTPException(status_code=400, detail="Oppgaveinnholdet kan ikke være tomt.")
     skill_id = "memory_notes" if request.task_type == "save_memory_note" else "workspace_files" if request.task_type == "create_workspace_file" else "app_launcher"
     if not is_skill_enabled(skill_id):
@@ -257,11 +265,17 @@ async def propose_task(request: TaskCreateRequest) -> dict:
     if request.task_type == "save_memory_note":
         title = "Lagre notat i JARVIS-hukommelsen"
         payload = {"content": content}
-    else:
+    elif request.task_type == "create_workspace_file":
         if not request.filename:
             raise HTTPException(status_code=400, detail="Filnavn mangler.")
         title = "Opprett tekstfil: " + request.filename
         payload = {"filename": request.filename, "content": content}
+    else:
+        if request.app_id not in {"notepad", "calculator", "paint", "explorer"}:
+            raise HTTPException(status_code=400, detail="Velg et program fra JARVIS sin godkjente liste.")
+        from .app_launcher import APPROVED_APPS
+        title = "Åpne program: " + APPROVED_APPS[request.app_id]["name"]
+        payload = {"app_id": request.app_id}
     task = create_task(
         request.task_type,
         title,
