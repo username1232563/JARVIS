@@ -40,6 +40,15 @@ def initialize() -> None:
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS audit_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_type TEXT NOT NULL,
+                target TEXT NOT NULL,
+                details TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
         for skill in list_skill_definitions():
             db.execute(
                 "INSERT OR IGNORE INTO skills(skill_id, enabled) VALUES(?, 1)",
@@ -143,6 +152,10 @@ def approve_task(task_id: int) -> dict | None:
             "UPDATE tasks SET status = 'completed', result = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             (result, task_id),
         )
+        db.execute(
+            "INSERT INTO audit_events(event_type, target, details) VALUES(?, ?, ?)",
+            ("task.completed", str(task_id), row["task_type"]),
+        )
         updated = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
         return dict(updated)
 
@@ -159,6 +172,10 @@ def cancel_task(task_id: int) -> dict | None:
         db.execute(
             "UPDATE tasks SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             (task_id,),
+        )
+        db.execute(
+            "INSERT INTO audit_events(event_type, target, details) VALUES(?, ?, ?)",
+            ("task.cancelled", str(task_id), row["task_type"]),
         )
         updated = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
         return dict(updated)
@@ -178,7 +195,13 @@ def set_skill_enabled(skill_id: str, enabled: bool) -> dict | None:
         return None
     initialize()
     with connect() as db:
+        previous = db.execute("SELECT enabled FROM skills WHERE skill_id = ?", (skill_id,)).fetchone()
         db.execute("UPDATE skills SET enabled = ?, updated_at = CURRENT_TIMESTAMP WHERE skill_id = ?", (1 if enabled else 0, skill_id))
+        if previous is None or bool(previous["enabled"]) != enabled:
+            db.execute(
+                "INSERT INTO audit_events(event_type, target, details) VALUES(?, ?, ?)",
+                ("skill.enabled" if enabled else "skill.disabled", skill_id, "Changed from dashboard"),
+            )
     return next((item for item in list_skills() if item["id"] == skill_id), None)
 
 
@@ -187,3 +210,14 @@ def is_skill_enabled(skill_id: str) -> bool:
     with connect() as db:
         row = db.execute("SELECT enabled FROM skills WHERE skill_id = ?", (skill_id,)).fetchone()
         return bool(row["enabled"]) if row else False
+
+
+def list_audit_events(limit: int = 100) -> list[dict]:
+    initialize()
+    safe_limit = max(1, min(int(limit), 200))
+    with connect() as db:
+        rows = db.execute(
+            "SELECT id, event_type, target, details, created_at FROM audit_events ORDER BY id DESC LIMIT ?",
+            (safe_limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
