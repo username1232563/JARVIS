@@ -75,7 +75,7 @@ $env:JARVIS_OLLAMA_URL = "http://127.0.0.1:11434"
 
 The backend binds to localhost in the documented startup command. Do not expose it to the public internet without authentication, authorization, rate limits and a security review. Never commit API keys, passwords, OAuth tokens, customer files or private videos.
 
-JARVIS must not execute arbitrary shell commands or perform sensitive external actions without a separate permission-limited tool and user confirmation. The file workspace is intentionally limited to plain `.txt` files and does not provide access to arbitrary PC folders. Only reviewed built-in skills are currently registered; toggling a skill off blocks its API access and pending task execution. There is no third-party skill installation or arbitrary plugin execution. Model downloads can consume significant storage, RAM and bandwidth. Chat history currently stays in this browser's local storage and is not encrypted or synchronized.
+JARVIS must not execute arbitrary shell commands or perform sensitive external actions without a separate permission-limited tool and user confirmation. The file workspace is intentionally limited to plain `.txt` files and does not provide access to arbitrary PC folders. Only reviewed built-in skills are currently registered; toggling a skill off blocks its API access and pending task execution. Disabling memory also removes saved notes from future model prompts. There is no third-party skill installation or arbitrary plugin execution. Model downloads can consume significant storage, RAM and bandwidth. Chat history currently stays in this browser's local storage and is not encrypted or synchronized.
 
 ## Planned work
 
