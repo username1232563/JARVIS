@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "product": "JARVIS",
-  "description": "Katalog over 50 planlagte utvidelser. En oppføring er ikke aktiv før den har implementert handler, tester og eksplisitt tillatelsesflyt.",
+  "description": "Katalog over 50 JARVIS-utvidelser med tydelig status. En oppføring er ikke aktiv før handler, tester og tillatelsesflyt er implementert.",
   "policy": {
     "default_enabled": false,
     "third_party_code": false,
@@ -35,7 +35,7 @@
       "id": "app-launcher",
       "name": "Appstarter",
       "category": "system",
-      "description": "Åpne Notisblokk, Kalkulator, Paint og Filutforsker via fast allowlist. Krever aktivering og godkjenning for hver oppstart.",
+      "description": "Åpne Notisblokk, Kalkulator, Paint og Filutforsker, samt Skrivebord, Dokumenter og Nedlastinger via fast allowlist. Hver handling krever godkjenning.",
       "version": "0.1.0",
       "status": "implemented",
       "enabled_by_default": false,
