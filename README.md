@@ -47,7 +47,7 @@ Open the local URL printed by Vite (normally http://127.0.0.1:5173).
 
 Open **AI-modeller** in the dashboard. Enter an Ollama model name, for example `llama3.2:3b`, and select **Last ned**. Downloads are handled by the local Ollama service and may take time or use substantial disk space.
 
-You can select an installed model as active. JARVIS prevents deleting the currently active model. The active model selection currently lasts until the backend restarts; set `JARVIS_OLLAMA_MODEL` to choose the startup default.
+You can select an installed model as active. The selection is saved in SQLite and restored when the backend starts. JARVIS prevents deleting the currently active model.
 
 ## Configuration
 
