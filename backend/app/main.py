@@ -276,7 +276,7 @@ async def propose_task(request: TaskCreateRequest) -> dict:
             raise HTTPException(status_code=400, detail="Velg et program fra JARVIS sin godkjente liste.")
         from .app_launcher import APPROVED_APPS
         title = "Åpne program: " + APPROVED_APPS[request.app_id]["name"]
-        payload = {"app_id": request.app_id}
+        payload = {"app_id": request.app_id, "app_name": APPROVED_APPS[request.app_id]["name"]}
     task = create_task(
         request.task_type,
         title,
