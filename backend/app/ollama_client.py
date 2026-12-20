@@ -3,7 +3,7 @@
 import os
 import httpx
 
-from .database import get_setting, set_setting
+from .database import get_setting, set_setting, list_memory_notes
 
 OLLAMA_URL = os.getenv("JARVIS_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 _DEFAULT_MODEL = os.getenv("JARVIS_OLLAMA_MODEL", "gpt-oss:20b")
@@ -28,7 +28,12 @@ def set_active_model(name: str) -> None:
 
 async def generate_reply(message: str, history: list[dict] | None = None) -> str:
     """Send conversation context to the selected local Ollama model."""
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    notes = list_memory_notes()[:30]
+    memory_context = "\n".join("- " + item["content"] for item in reversed(notes))
+    system_prompt = SYSTEM_PROMPT
+    if memory_context:
+        system_prompt += "\n\nBrukerens lagrede notater (bruk kun når relevant):\n" + memory_context
+    messages = [{"role": "system", "content": system_prompt}]
     if history:
         messages.extend(history[-30:])
     messages.append({"role": "user", "content": message})
