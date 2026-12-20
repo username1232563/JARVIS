@@ -78,6 +78,12 @@ async function createWindow() {
   mainWindow.on("closed", () => { mainWindow = null; });
 }
 
+app.on("second-instance", () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+});
+
 app.whenReady().then(async () => {
   if (!gotLock) return;
   app.setAppUserModelId("com.jarvis.localassistant");
