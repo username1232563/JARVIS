@@ -11,7 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .ollama_client import OLLAMA_URL, generate_reply, get_active_model, set_active_model
-from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled)
+from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events)
 from .workspace import list_text_files, read_text_file
 
 app = FastAPI(title="JARVIS API", version="0.3.0")
@@ -226,6 +226,10 @@ async def cancel_proposed_task(task_id: int) -> dict:
 @app.get("/api/skills")
 async def get_skills() -> dict:
     return {"skills": list_skills()}
+
+@app.get("/api/audit")
+async def get_audit_log() -> dict:
+    return {"events": list_audit_events(100)}
 
 
 class SkillStateRequest(BaseModel):
