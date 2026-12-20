@@ -126,7 +126,7 @@ def get_chat_memory_notes(limit: int = 12) -> list[dict]:
                ORDER BY COALESCE(m.pinned, 0) DESC, n.id DESC LIMIT ?""",
             (safe_limit,),
         ).fetchall()
-        return [dict(row) for row in reversed(rows)]
+        return [dict(row) for row in rows]
 
 def add_memory_note(content: str) -> dict:
     initialize()
