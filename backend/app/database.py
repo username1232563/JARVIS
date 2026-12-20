@@ -65,8 +65,8 @@ def initialize() -> None:
             """)
             for skill in list_skill_definitions():
                 db.execute(
-                    "INSERT OR IGNORE INTO skills(skill_id, enabled) VALUES(?, 1)",
-                    (skill["id"],),
+                    "INSERT OR IGNORE INTO skills(skill_id, enabled) VALUES(?, ?)",
+                    (skill["id"], 1 if skill.get("id") != "pc_status" else 0),
                 )
             db.execute("""
                 CREATE TABLE IF NOT EXISTS tasks (
