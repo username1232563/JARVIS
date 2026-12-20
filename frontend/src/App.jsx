@@ -17,6 +17,10 @@ export default function App() {
   const [pulling, setPulling] = useState(false);
   const [progress, setProgress] = useState(0);
   const [showModels, setShowModels] = useState(false);
+  const [showMemory, setShowMemory] = useState(false);
+  const [memoryNotes, setMemoryNotes] = useState([]);
+  const [memoryDraft, setMemoryDraft] = useState("");
+  const [memoryStatus, setMemoryStatus] = useState("");
 
   async function refreshModels() {
     try {
@@ -29,7 +33,23 @@ export default function App() {
     } catch { setStatus("Ollama er ikke tilgjengelig"); setModels([]); }
   }
 
-  useEffect(() => { refreshModels(); }, []);\n  useEffect(() => { localStorage.setItem("jarvis-chat-history", JSON.stringify(messages.slice(-100))); }, [messages]);\n\n  function clearChat() {\n    setMessages([{ role: "assistant", content: "Samtalen er nullstilt. Hva skal vi gjøre nå?" }]);\n  }
+  useEffect(() => { refreshModels(); loadMemory(); }, []);\n  useEffect(() => { localStorage.setItem("jarvis-chat-history", JSON.stringify(messages.slice(-100))); }, [messages]);\n\n  async function loadMemory() {
+    try { const response = await fetch(`${API}/api/memory`); const data = await response.json(); if (response.ok) setMemoryNotes(data.notes || []); }
+    catch { setMemoryStatus("Kunne ikke hente hukommelsen."); }
+  }
+
+  async function saveMemory(event) {
+    event.preventDefault(); const content = memoryDraft.trim(); if (!content) return;
+    try { const response = await fetch(`${API}/api/memory`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content }) }); const data = await response.json(); if (!response.ok) throw new Error(data.detail || "Kunne ikke lagre"); setMemoryNotes((items) => [data.note, ...items]); setMemoryDraft(""); setMemoryStatus("Notatet er lagret lokalt."); }
+    catch (error) { setMemoryStatus(error.message); }
+  }
+
+  async function removeMemory(id) {
+    try { const response = await fetch(`${API}/api/memory/${id}`, { method: "DELETE" }); const data = await response.json(); if (!response.ok) throw new Error(data.detail || "Kunne ikke slette"); setMemoryNotes((items) => items.filter((item) => item.id !== id)); }
+    catch (error) { setMemoryStatus(error.message); }
+  }
+
+  function clearChat() {\n    setMessages([{ role: "assistant", content: "Samtalen er nullstilt. Hva skal vi gjøre nå?" }]);\n  }
 
   async function chooseModel(name) {
     try {
@@ -103,13 +123,21 @@ export default function App() {
         <div className="brand"><span className="brand-mark">J</span><div><strong>JARVIS</strong><small>PERSONAL AI</small></div></div>
         <div className="nav-label">ARBEIDSOMRÅDE</div>
         <button className="nav-item active">⌂ <span>Oversikt</span></button>
-        <button className="nav-item" onClick={() => setShowModels(!showModels)}>◈ <span>AI-modeller</span></button>
+        <button className="nav-item" onClick={() => { setShowModels(!showModels); setShowMemory(false); }}>◈ <span>AI-modeller</span></button>
+        <button className="nav-item" onClick={() => { setShowMemory(!showMemory); setShowModels(false); loadMemory(); }}>✧ <span>Hukommelse</span></button>
         <button className="nav-item" disabled>▤ <span>Filer · kommer</span></button>
         <button className="nav-item" disabled>⚙ <span>Automatisering · kommer</span></button>
         <div className="sidebar-bottom"><span className="status-dot" /> Lokal AI · Privat på PC-en</div>
       </aside>
       <section className="main-panel">
         <header className="topbar"><div><span className="eyebrow">PERSONLIG ASSISTENT</span><h1>Kontrollsenter</h1></div><div className="connection"><span className="status-dot" />{status}</div></header>
+        {showMemory && <section className="models-card">
+          <div className="section-heading"><div><span className="eyebrow">LOKAL SQLITE-DATABASE</span><h2>JARVIS-hukommelse</h2></div><button className="secondary-button" onClick={loadMemory}>Oppdater</button></div>
+          <p className="muted">Lagre informasjon JARVIS skal kunne bruke senere. Du bestemmer selv hva som lagres og kan slette notater.</p>
+          <form className="model-form" onSubmit={saveMemory}><input value={memoryDraft} onChange={(e) => setMemoryDraft(e.target.value)} placeholder="Skriv et notat JARVIS skal huske…" aria-label="Nytt minnenotat" /><button type="submit" disabled={!memoryDraft.trim()}>Lagre</button></form>
+          {memoryStatus && <p className="model-status">{memoryStatus}</p>}
+          <div className="model-list">{memoryNotes.map((note) => <div className="model-row" key={note.id}><div><strong>{note.content}</strong><small>{new Date(note.created_at + "Z").toLocaleString("no-NO")}</small></div><button className="delete-button" onClick={() => removeMemory(note.id)}>Slett</button></div>)}{memoryNotes.length === 0 && <p className="muted">Ingen notater lagret ennå.</p>}</div>
+        </section>}
         {showModels && <section className="models-card">
           <div className="section-heading"><div><span className="eyebrow">OLLAMA</span><h2>AI-modeller</h2></div><button className="secondary-button" onClick={refreshModels}>Oppdater</button></div>
           <p className="muted">Last ned modeller direkte til Ollama på denne PC-en. Store modeller kan bruke mye lagringsplass og minne.</p>
@@ -120,7 +148,7 @@ export default function App() {
         </section>}
         <section className="welcome-card"><div><span className="eyebrow">JARVIS CORE · VERSJON 0.3</span><h2>Hva skal vi få gjort?</h2><p>Din lokale AI-assistent. Bygges ut med modeller, hukommelse og verktøy.</p></div><div className="orb"><span /></div></section>
         <section className="chat-card">
-          <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><div className="chat-actions"><button className="secondary-button" onClick={clearChat}>Ny samtale</button><button className="model-tag model-button" onClick={() => setShowModels(!showModels)}>{activeModel}</button></div></div>
+          <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><div className="chat-actions"><button className="secondary-button" onClick={clearChat}>Ny samtale</button><button className="model-tag model-button" onClick={() => { setShowModels(!showModels); setShowMemory(false); }}>{activeModel}</button></div></div>
           <div className="messages" aria-live="polite">{messages.map((item, index) => <div className={`message ${item.role}`} key={index}><span className="message-label">{item.role === "user" ? "DEG" : "JARVIS"}</span><p>{item.content}</p></div>)}{busy && <div className="message assistant"><span className="message-label">JARVIS</span><p className="thinking">Tenker…</p></div>}</div>
           <form className="composer" onSubmit={sendMessage}><input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Skriv en melding til JARVIS…" aria-label="Melding til JARVIS" /><button type="submit" disabled={busy || !message.trim()}>{busy ? "…" : "Send"}</button></form>
           <p className="privacy-note">Samtalehistorikken lagres lokalt i nettleseren. JARVIS bruker Ollama lokalt.</p>
