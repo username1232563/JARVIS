@@ -12,6 +12,8 @@ JARVIS is a local-first personal AI assistant for Windows. The current stack is 
 - Model manager: list installed models, download models with live progress, choose the active model and remove inactive models.
 - API health status and clear connection errors.
 - Built-in Skill Engine with a registry, permission declarations, persistent enable/disable controls and execution checks at approval time.
+- Audit history for skill activation changes and task completion/cancellation.
+- Dashboard file manager for the dedicated text workspace; file creation requires task approval.
 - Localhost-only backend defaults and explicit confirmation before deleting a model.
 
 ## Requirements
