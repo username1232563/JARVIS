@@ -13,6 +13,7 @@ JARVIS is a local-first Windows desktop AI assistant. It uses a React + Vite int
 - Built-in skill registry with enable/disable controls and an audit log.
 - Local Windows text-to-speech using the installed SAPI voice.
 - Optional PC overview for CPU, RAM, disk and NVIDIA GPU metrics. Enable **PC-oversikt** in **Ferdigheter** before opening the panel. GPU metrics require `nvidia-smi`.
+- Allowlisted Windows app launcher for Notepad, Calculator, Paint and File Explorer. Enable **Appstarter** and approve each launch in **Oppgaver**.
 
 ## Windows desktop app
 
