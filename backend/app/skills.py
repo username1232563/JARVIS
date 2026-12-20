@@ -20,7 +20,7 @@ SKILLS = {
     "app_launcher": {
         "id": "app_launcher",
         "name": "Appstarter",
-        "description": "Åpne Notisblokk, Kalkulator, Paint og Filutforsker etter godkjenning.",
+        "description": "Åpne godkjente Windows-programmer og mappene Skrivebord, Dokumenter og Nedlastinger etter godkjenning.",
         "permissions": ["apps.launch"],
         "task_types": ["launch_app", "open_folder"],
         "built_in": True,
