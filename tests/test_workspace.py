@@ -40,6 +40,16 @@ class WorkspaceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             workspace.create_text_file("stor.txt", "x" * (workspace.MAX_FILE_BYTES + 1))
 
+    def test_search_finds_case_insensitive_matches_with_line_numbers(self):
+        workspace.create_text_file("plan.txt", "Første linje\nJARVIS skal søke\nSiste linje")
+        self.assertEqual(workspace.search_text_files("jarvis"), [{"name": "plan.txt", "line": 2, "snippet": "JARVIS skal søke"}])
+
+    def test_search_rejects_empty_and_overlong_query(self):
+        for query in ("", " " , "x" * 101):
+            with self.subTest(query=query):
+                with self.assertRaises(ValueError):
+                    workspace.search_text_files(query)
+
     def test_missing_file_is_reported(self):
         with self.assertRaises(FileNotFoundError):
             workspace.read_text_file("mangler.txt")
