@@ -5,6 +5,8 @@ from unittest.mock import patch
 
 from backend.app import database
 from backend.app.memory_v2 import list_notes, search_notes, update_metadata
+from backend.app.main import app
+from fastapi.testclient import TestClient
 
 
 class MemoryV2Tests(unittest.TestCase):
@@ -30,6 +32,16 @@ class MemoryV2Tests(unittest.TestCase):
         note = database.add_memory_note("Et notat")
         with self.assertRaises(ValueError):
             update_metadata(note["id"], ["gyldig", 123], False)
+
+    def test_memory_api_returns_tags_and_supports_search(self):
+        note = database.add_memory_note("JARVIS voice project")
+        with TestClient(app) as client:
+            saved = client.post(f"/api/memory/{note['id']}/metadata", json={"tags": ["Voice"], "pinned": True})
+            searched = client.get("/api/memory/search?q=voice")
+        self.assertEqual(saved.status_code, 200)
+        self.assertTrue(saved.json()["note"]["pinned"])
+        self.assertEqual(searched.status_code, 200)
+        self.assertEqual(searched.json()["notes"][0]["tags"], ["Voice"])
 
     def test_missing_note_returns_none(self):
         self.assertIsNone(update_metadata(9999, [], False))
