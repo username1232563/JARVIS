@@ -1,25 +1,37 @@
 """FastAPI entry point for JARVIS."""
 
+import json
+import re
+from typing import AsyncIterator
+
+import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-import httpx
 
 from .ollama_client import OLLAMA_MODEL, OLLAMA_URL, generate_reply
 
-app = FastAPI(title="JARVIS API", version="0.1.0")
-
+app = FastAPI(title="JARVIS API", version="0.2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Content-Type"],
 )
+
+MODEL_PATTERN = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$")
+
+
+class ChatMessage(BaseModel):
+    role: str = Field(pattern="^(user|assistant|system)$")
+    content: str = Field(min_length=1, max_length=12000)
 
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
+    history: list[ChatMessage] = Field(default_factory=list, max_length=40)
 
 
 class ChatResponse(BaseModel):
@@ -27,25 +39,86 @@ class ChatResponse(BaseModel):
     model: str
 
 
+class PullRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+
+
+async def ollama_json(path: str) -> dict:
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15, connect=3)) as client:
+            response = await client.get(f"{OLLAMA_URL}{path}")
+            response.raise_for_status()
+            return response.json()
+    except httpx.ConnectError as exc:
+        raise HTTPException(status_code=503, detail="Ollama kjører ikke. Start Ollama og prøv igjen.") from exc
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail=f"Ollama svarte med HTTP {exc.response.status_code}.") from exc
+
+
 @app.get("/api/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok", "name": "JARVIS", "model": OLLAMA_MODEL}
+async def health() -> dict:
+    try:
+        data = await ollama_json("/api/tags")
+        return {"status": "ok", "name": "JARVIS", "model": OLLAMA_MODEL, "ollama": "connected", "installed_models": len(data.get("models", []))}
+    except HTTPException:
+        return {"status": "degraded", "name": "JARVIS", "model": OLLAMA_MODEL, "ollama": "offline", "installed_models": 0}
 
 
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest) -> ChatResponse:
     try:
-        reply = await generate_reply(request.message.strip())
+        history = [{"role": item.role, "content": item.content} for item in request.history]
+        reply = await generate_reply(request.message.strip(), history)
         return ChatResponse(reply=reply, model=OLLAMA_MODEL)
     except httpx.ConnectError as exc:
-        raise HTTPException(
-            status_code=503,
-            detail=f"Could not connect to Ollama at {OLLAMA_URL}. Make sure Ollama is running.",
-        ) from exc
+        raise HTTPException(status_code=503, detail=f"Kan ikke koble til Ollama på {OLLAMA_URL}.") from exc
     except httpx.HTTPStatusError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Ollama returned HTTP {exc.response.status_code}.",
-        ) from exc
+        raise HTTPException(status_code=502, detail=f"Ollama svarte med HTTP {exc.response.status_code}.") from exc
     except (httpx.TimeoutException, RuntimeError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/models")
+async def list_models() -> dict:
+    data = await ollama_json("/api/tags")
+    return {"models": data.get("models", []), "active_model": OLLAMA_MODEL}
+
+
+@app.post("/api/models/pull")
+async def pull_model(request: PullRequest) -> StreamingResponse:
+    name = request.name.strip()
+    if not MODEL_PATTERN.fullmatch(name):
+        raise HTTPException(status_code=400, detail="Ugyldig modellnavn.")
+
+    async def events() -> AsyncIterator[str]:
+        timeout = httpx.Timeout(None, connect=5)
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                async with client.stream("POST", f"{OLLAMA_URL}/api/pull", json={"name": name, "stream": True}) as response:
+                    if response.status_code >= 400:
+                        yield json.dumps({"error": f"Ollama-feil: HTTP {response.status_code}"}) + "\n"
+                        return
+                    async for line in response.aiter_lines():
+                        if line:
+                            yield line + "\n"
+        except httpx.ConnectError:
+            yield json.dumps({"error": "Kunne ikke koble til Ollama."}) + "\n"
+        except httpx.HTTPError as exc:
+            yield json.dumps({"error": f"Nedlastingsfeil: {str(exc)}"}) + "\n"
+
+    return StreamingResponse(events(), media_type="application/x-ndjson")
+
+
+@app.delete("/api/models/{model_name:path}")
+async def delete_model(model_name: str) -> dict:
+    if not MODEL_PATTERN.fullmatch(model_name):
+        raise HTTPException(status_code=400, detail="Ugyldig modellnavn.")
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.request("DELETE", f"{OLLAMA_URL}/api/delete", json={"name": model_name})
+            response.raise_for_status()
+        return {"status": "deleted", "name": model_name}
+    except httpx.ConnectError as exc:
+        raise HTTPException(status_code=503, detail="Ollama kjører ikke.") from exc
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=400, detail=f"Kunne ikke slette modellen (HTTP {exc.response.status_code}).") from exc
