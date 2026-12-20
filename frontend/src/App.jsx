@@ -190,16 +190,61 @@ export default function App() {
     event.preventDefault();
     const text = message.trim();
     if (!text || busy) return;
-    const history = messages.filter((item) => item.role === "user" || item.role === "assistant").slice(-30);
-    setMessages((items) => [...items, { role: "user", content: text }]);
-    setMessage(""); setBusy(true);
+    const history = messages
+      .filter((item) => item.role === "user" || item.role === "assistant")
+      .slice(-12);
+    setMessages((items) => [...items, { role: "user", content: text }, { role: "assistant", content: "" }]);
+    setMessage("");
+    setBusy(true);
+    let accumulated = "";
     try {
-      const response = await fetch(`${API}/api/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, history }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "Noe gikk galt");
-      setMessages((items) => [...items, { role: "assistant", content: data.reply }]);
-    } catch (error) { setMessages((items) => [...items, { role: "assistant", content: `Feil: ${error.message}` }]); }
-    finally { setBusy(false); }
+      const response = await fetch(API + "/api/chat/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, history }),
+      });
+      if (!response.ok || !response.body) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || "Kunne ikke starte samtalen.");
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      const handleLine = (line) => {
+        if (!line.trim()) return;
+        const event = JSON.parse(line);
+        if (event.error) throw new Error(event.error);
+        if (typeof event.token === "string") {
+          accumulated += event.token;
+          setMessages((items) => {
+            const next = [...items];
+            const last = next.length - 1;
+            if (next[last]?.role === "assistant") next[last] = { ...next[last], content: accumulated };
+            return next;
+          });
+        }
+      };
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) handleLine(line);
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) handleLine(buffer);
+      if (!accumulated.trim()) throw new Error("JARVIS returnerte et tomt svar.");
+    } catch (error) {
+      setMessages((items) => {
+        const next = [...items];
+        const last = next.length - 1;
+        if (next[last]?.role === "assistant") next[last] = { ...next[last], content: "Feil: " + error.message };
+        return next;
+      });
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function downloadModel(event) {
