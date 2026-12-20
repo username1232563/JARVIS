@@ -4,46 +4,99 @@ const API = "http://127.0.0.1:8000";
 
 export default function App() {
   const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState([
-    { role: "assistant", content: "Hei! Jeg er JARVIS. Hva skal vi jobbe med?" },
-  ]);
-  const [status, setStatus] = useState("Sjekker tilkobling…");
+  const [messages, setMessages] = useState([{ role: "assistant", content: "Hei! Jeg er JARVIS. Hva skal vi jobbe med?" }]);
+  const [status, setStatus] = useState("Sjekker Ollama…");
   const [busy, setBusy] = useState(false);
+  const [models, setModels] = useState([]);
+  const [activeModel, setActiveModel] = useState("gpt-oss:20b");
+  const [modelName, setModelName] = useState("");
+  const [modelStatus, setModelStatus] = useState("");
+  const [pulling, setPulling] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [showModels, setShowModels] = useState(false);
 
-  useEffect(() => {
-    fetch(`${API}/api/health`)
-      .then((r) => {
-        if (!r.ok) throw new Error("Backend utilgjengelig");
-        return r.json();
-      })
-      .then((data) => setStatus(`Tilkoblet · ${data.model}`))
-      .catch(() => setStatus("Backend ikke startet"));
-  }, []);
+  async function refreshModels() {
+    try {
+      const response = await fetch(`${API}/api/models`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke hente modeller");
+      setModels(data.models || []);
+      setActiveModel(data.active_model || "Ukjent");
+      setStatus("Ollama tilkoblet");
+    } catch {
+      setStatus("Ollama er ikke tilgjengelig");
+      setModels([]);
+    }
+  }
+
+  useEffect(() => { refreshModels(); }, []);
 
   async function sendMessage(event) {
     event.preventDefault();
     const text = message.trim();
     if (!text || busy) return;
-
+    const history = messages.filter((item) => item.role === "user" || item.role === "assistant").slice(-30);
     setMessages((items) => [...items, { role: "user", content: text }]);
     setMessage("");
     setBusy(true);
     try {
       const response = await fetch(`${API}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text }),
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, history }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Noe gikk galt");
       setMessages((items) => [...items, { role: "assistant", content: data.reply }]);
-      setStatus(`Tilkoblet · ${data.model}`);
     } catch (error) {
       setMessages((items) => [...items, { role: "assistant", content: `Feil: ${error.message}` }]);
-      setStatus("Tilkoblingsfeil");
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
+  }
+
+  async function downloadModel(event) {
+    event.preventDefault();
+    const name = modelName.trim();
+    if (!name || pulling) return;
+    setPulling(true); setProgress(0); setModelStatus("Starter nedlasting…");
+    try {
+      const response = await fetch(`${API}/api/models/pull`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
+      });
+      if (!response.ok || !response.body) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || "Kunne ikke starte nedlastingen");
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n"); buffer = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const item = JSON.parse(line);
+          if (item.error) throw new Error(item.error);
+          if (item.total && item.completed) setProgress(Math.round(item.completed / item.total * 100));
+          setModelStatus(item.status || "Laster ned modell…");
+        }
+      }
+      setProgress(100); setModelStatus("Modellen er klar!");
+      setModelName("");
+      await refreshModels();
+    } catch (error) { setModelStatus(`Feil: ${error.message}`); }
+    finally { setPulling(false); }
+  }
+
+  async function removeModel(name) {
+    if (!window.confirm(`Vil du slette modellen ${name} fra PC-en?`)) return;
+    try {
+      const response = await fetch(`${API}/api/models/${encodeURIComponent(name)}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke slette modellen");
+      setModelStatus(`Slettet ${name}`);
+      await refreshModels();
+    } catch (error) { setModelStatus(`Feil: ${error.message}`); }
   }
 
   return (
@@ -52,17 +105,27 @@ export default function App() {
         <div className="brand"><span className="brand-mark">J</span><div><strong>JARVIS</strong><small>PERSONAL AI</small></div></div>
         <div className="nav-label">ARBEIDSOMRÅDE</div>
         <button className="nav-item active">⌂ <span>Oversikt</span></button>
-        <button className="nav-item" disabled>◉ <span>Automatisering</span></button>
-        <button className="nav-item" disabled>▤ <span>Filer</span></button>
-        <button className="nav-item" disabled>✉ <span>Kommunikasjon</span></button>
+        <button className="nav-item" onClick={() => setShowModels(!showModels)}>◈ <span>AI-modeller</span></button>
+        <button className="nav-item" disabled>▤ <span>Filer · kommer</span></button>
+        <button className="nav-item" disabled>⚙ <span>Automatisering · kommer</span></button>
         <div className="sidebar-bottom"><span className="status-dot" /> Lokal AI · Privat på PC-en</div>
       </aside>
-
       <section className="main-panel">
         <header className="topbar"><div><span className="eyebrow">PERSONLIG ASSISTENT</span><h1>Kontrollsenter</h1></div><div className="connection"><span className="status-dot" />{status}</div></header>
-        <section className="welcome-card"><div><span className="eyebrow">JARVIS CORE · VERSJON 0.1</span><h2>Hva skal vi få gjort?</h2><p>Din lokale AI-assistent. Flere funksjoner bygges inn steg for steg.</p></div><div className="orb"><span /></div></section>
+        {showModels && <section className="models-card">
+          <div className="section-heading"><div><span className="eyebrow">OLLAMA</span><h2>AI-modeller</h2></div><button className="secondary-button" onClick={refreshModels}>Oppdater</button></div>
+          <p className="muted">Last ned modeller direkte til Ollama på denne PC-en. Store modeller kan bruke mye lagringsplass og minne.</p>
+          <form className="model-form" onSubmit={downloadModel}>
+            <input value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder="Modellnavn, f.eks. llama3.2:3b" aria-label="Modellnavn" />
+            <button type="submit" disabled={pulling || !modelName.trim()}>{pulling ? "Laster ned…" : "Last ned"}</button>
+          </form>
+          {pulling && <div className="progress-track"><div className="progress-fill" style={{ width: `${progress}%` }} /></div>}
+          {modelStatus && <p className="model-status">{modelStatus}{pulling ? ` · ${progress}%` : ""}</p>}
+          <div className="model-list">{models.map((model) => <div className="model-row" key={model.digest || model.name}><div><strong>{model.name}</strong><small>{model.details?.parameter_size || "Modell"} · {model.size ? `${(model.size / 1e9).toFixed(1)} GB` : ""}</small></div><button className="delete-button" onClick={() => removeModel(model.name)}>Slett</button></div>)}{models.length === 0 && <p className="muted">Ingen modeller funnet. Sjekk at Ollama kjører.</p>}</div>
+        </section>}
+        <section className="welcome-card"><div><span className="eyebrow">JARVIS CORE · VERSJON 0.2</span><h2>Hva skal vi få gjort?</h2><p>Din lokale AI-assistent. Bygges ut med modeller, hukommelse og verktøy.</p></div><div className="orb"><span /></div></section>
         <section className="chat-card">
-          <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><span className="model-tag">OLLAMA</span></div>
+          <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><button className="model-tag model-button" onClick={() => setShowModels(!showModels)}>{activeModel}</button></div>
           <div className="messages" aria-live="polite">{messages.map((item, index) => <div className={`message ${item.role}`} key={index}><span className="message-label">{item.role === "user" ? "DEG" : "JARVIS"}</span><p>{item.content}</p></div>)}{busy && <div className="message assistant"><span className="message-label">JARVIS</span><p className="thinking">Tenker…</p></div>}</div>
           <form className="composer" onSubmit={sendMessage}><input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Skriv en melding til JARVIS…" aria-label="Melding til JARVIS" /><button type="submit" disabled={busy || !message.trim()}>{busy ? "…" : "Send"}</button></form>
           <p className="privacy-note">JARVIS bruker Ollama lokalt. Handlinger på PC-en krever egne tillatelser.</p>
