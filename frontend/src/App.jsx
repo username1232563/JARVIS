@@ -23,13 +23,22 @@ export default function App() {
       setModels(data.models || []);
       setActiveModel(data.active_model || "Ukjent");
       setStatus("Ollama tilkoblet");
-    } catch {
-      setStatus("Ollama er ikke tilgjengelig");
-      setModels([]);
-    }
+    } catch { setStatus("Ollama er ikke tilgjengelig"); setModels([]); }
   }
 
   useEffect(() => { refreshModels(); }, []);
+
+  async function chooseModel(name) {
+    try {
+      const response = await fetch(`${API}/api/models/active`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke bytte modell");
+      setActiveModel(data.active_model);
+      setModelStatus(`Aktiv modell: ${data.active_model}`);
+    } catch (error) { setModelStatus(`Feil: ${error.message}`); }
+  }
 
   async function sendMessage(event) {
     event.preventDefault();
@@ -37,19 +46,14 @@ export default function App() {
     if (!text || busy) return;
     const history = messages.filter((item) => item.role === "user" || item.role === "assistant").slice(-30);
     setMessages((items) => [...items, { role: "user", content: text }]);
-    setMessage("");
-    setBusy(true);
+    setMessage(""); setBusy(true);
     try {
-      const response = await fetch(`${API}/api/chat`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, history }),
-      });
+      const response = await fetch(`${API}/api/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, history }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Noe gikk galt");
       setMessages((items) => [...items, { role: "assistant", content: data.reply }]);
-    } catch (error) {
-      setMessages((items) => [...items, { role: "assistant", content: `Feil: ${error.message}` }]);
-    } finally { setBusy(false); }
+    } catch (error) { setMessages((items) => [...items, { role: "assistant", content: `Feil: ${error.message}` }]); }
+    finally { setBusy(false); }
   }
 
   async function downloadModel(event) {
@@ -58,21 +62,15 @@ export default function App() {
     if (!name || pulling) return;
     setPulling(true); setProgress(0); setModelStatus("Starter nedlasting…");
     try {
-      const response = await fetch(`${API}/api/models/pull`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
-      });
+      const response = await fetch(`${API}/api/models/pull`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
       if (!response.ok || !response.body) {
         const data = await response.json().catch(() => ({}));
         throw new Error(data.detail || "Kunne ikke starte nedlastingen");
       }
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
+      const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = "";
       while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n"); buffer = lines.pop() || "";
+        const { value, done } = await reader.read(); if (done) break;
+        buffer += decoder.decode(value, { stream: true }); const lines = buffer.split("\n"); buffer = lines.pop() || "";
         for (const line of lines) {
           if (!line.trim()) continue;
           const item = JSON.parse(line);
@@ -81,9 +79,7 @@ export default function App() {
           setModelStatus(item.status || "Laster ned modell…");
         }
       }
-      setProgress(100); setModelStatus("Modellen er klar!");
-      setModelName("");
-      await refreshModels();
+      setProgress(100); setModelStatus("Modellen er klar!"); setModelName(""); await refreshModels();
     } catch (error) { setModelStatus(`Feil: ${error.message}`); }
     finally { setPulling(false); }
   }
@@ -94,8 +90,7 @@ export default function App() {
       const response = await fetch(`${API}/api/models/${encodeURIComponent(name)}`, { method: "DELETE" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Kunne ikke slette modellen");
-      setModelStatus(`Slettet ${name}`);
-      await refreshModels();
+      setModelStatus(`Slettet ${name}`); await refreshModels();
     } catch (error) { setModelStatus(`Feil: ${error.message}`); }
   }
 
@@ -115,15 +110,12 @@ export default function App() {
         {showModels && <section className="models-card">
           <div className="section-heading"><div><span className="eyebrow">OLLAMA</span><h2>AI-modeller</h2></div><button className="secondary-button" onClick={refreshModels}>Oppdater</button></div>
           <p className="muted">Last ned modeller direkte til Ollama på denne PC-en. Store modeller kan bruke mye lagringsplass og minne.</p>
-          <form className="model-form" onSubmit={downloadModel}>
-            <input value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder="Modellnavn, f.eks. llama3.2:3b" aria-label="Modellnavn" />
-            <button type="submit" disabled={pulling || !modelName.trim()}>{pulling ? "Laster ned…" : "Last ned"}</button>
-          </form>
+          <form className="model-form" onSubmit={downloadModel}><input value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder="Modellnavn, f.eks. llama3.2:3b" aria-label="Modellnavn" /><button type="submit" disabled={pulling || !modelName.trim()}>{pulling ? "Laster ned…" : "Last ned"}</button></form>
           {pulling && <div className="progress-track"><div className="progress-fill" style={{ width: `${progress}%` }} /></div>}
           {modelStatus && <p className="model-status">{modelStatus}{pulling ? ` · ${progress}%` : ""}</p>}
-          <div className="model-list">{models.map((model) => <div className="model-row" key={model.digest || model.name}><div><strong>{model.name}</strong><small>{model.details?.parameter_size || "Modell"} · {model.size ? `${(model.size / 1e9).toFixed(1)} GB` : ""}</small></div><button className="delete-button" onClick={() => removeModel(model.name)}>Slett</button></div>)}{models.length === 0 && <p className="muted">Ingen modeller funnet. Sjekk at Ollama kjører.</p>}</div>
+          <div className="model-list">{models.map((model) => <div className="model-row" key={model.digest || model.name}><div><strong>{model.name}</strong><small>{model.details?.parameter_size || "Modell"} · {model.size ? `${(model.size / 1e9).toFixed(1)} GB` : ""}</small></div><div className="model-actions"><button className={activeModel === model.name ? "selected-button" : "secondary-button"} onClick={() => chooseModel(model.name)}>{activeModel === model.name ? "Aktiv" : "Bruk modell"}</button><button className="delete-button" onClick={() => removeModel(model.name)} disabled={activeModel === model.name}>Slett</button></div></div>)}{models.length === 0 && <p className="muted">Ingen modeller funnet. Sjekk at Ollama kjører.</p>}</div>
         </section>}
-        <section className="welcome-card"><div><span className="eyebrow">JARVIS CORE · VERSJON 0.2</span><h2>Hva skal vi få gjort?</h2><p>Din lokale AI-assistent. Bygges ut med modeller, hukommelse og verktøy.</p></div><div className="orb"><span /></div></section>
+        <section className="welcome-card"><div><span className="eyebrow">JARVIS CORE · VERSJON 0.3</span><h2>Hva skal vi få gjort?</h2><p>Din lokale AI-assistent. Bygges ut med modeller, hukommelse og verktøy.</p></div><div className="orb"><span /></div></section>
         <section className="chat-card">
           <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><button className="model-tag model-button" onClick={() => setShowModels(!showModels)}>{activeModel}</button></div>
           <div className="messages" aria-live="polite">{messages.map((item, index) => <div className={`message ${item.role}`} key={index}><span className="message-label">{item.role === "user" ? "DEG" : "JARVIS"}</span><p>{item.content}</p></div>)}{busy && <div className="message assistant"><span className="message-label">JARVIS</span><p className="thinking">Tenker…</p></div>}</div>
