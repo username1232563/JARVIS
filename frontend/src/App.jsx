@@ -14,8 +14,18 @@ function taskSummary(task) {
 export default function App() {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("jarvis-chat-history")) || [{ role: "assistant", content: "Hei! Jeg er JARVIS. Hva skal vi jobbe med?" }]; }
-    catch { return [{ role: "assistant", content: "Hei! Jeg er JARVIS. Hva skal vi jobbe med?" }]; }
+    const fallback = [{ role: "assistant", content: "Hei! Jeg er JARVIS. Hva skal vi jobbe med?" }];
+    try {
+      const stored = JSON.parse(localStorage.getItem("jarvis-chat-history") || "[]");
+      if (!Array.isArray(stored)) return fallback;
+      const safe = stored
+        .filter((item) => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
+        .slice(-100)
+        .map((item) => ({ role: item.role, content: item.content.slice(0, 6000) }));
+      return safe.length ? safe : fallback;
+    } catch {
+      return fallback;
+    }
   });
   const [status, setStatus] = useState("Sjekker Ollama…");
   const [busy, setBusy] = useState(false);
@@ -58,7 +68,13 @@ export default function App() {
   }
 
   useEffect(() => { refreshModels(); loadMemory(); loadTasks(); }, []);
-  useEffect(() => { localStorage.setItem("jarvis-chat-history", JSON.stringify(messages.slice(-100))); }, [messages]);
+  useEffect(() => {
+    const saveTimer = window.setTimeout(() => {
+      try { localStorage.setItem("jarvis-chat-history", JSON.stringify(messages.slice(-100))); }
+      catch { /* Storage can be full or blocked; keep the active chat usable. */ }
+    }, 500);
+    return () => window.clearTimeout(saveTimer);
+  }, [messages]);
 
   async function loadAudit() {
     try {
@@ -202,7 +218,8 @@ export default function App() {
     if (!text || busy) return;
     const history = messages
       .filter((item) => item.role === "user" || item.role === "assistant")
-      .slice(-12);
+      .slice(-12)
+      .map((item) => ({ role: item.role, content: item.content.slice(0, 6000) }));
     setMessages((items) => [...items, { role: "user", content: text }, { role: "assistant", content: "" }]);
     setMessage("");
     setBusy(true);
