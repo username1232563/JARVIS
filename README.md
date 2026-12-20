@@ -4,7 +4,7 @@ JARVIS is a local-first personal AI assistant for Windows. The current stack is 
 
 ## Current features
 
-- Local chat through Ollama with token-by-token streaming, so text appears while the model is generating.
+- Local chat through Ollama with token-by-token streaming, so text appears while the model is generating.\n- Local Windows text-to-speech through the installed SAPI voice; assistant replies include a read-aloud control.
 - Reused HTTP connections, bounded conversation context and a 10-minute model keep-alive to reduce avoidable overhead.
 - Conversation context is sent with each chat request; only the latest 12 user/assistant turns and 12 recent memory notes are included. Browser history cannot inject system messages.
 - Chat history is saved in the browser on the current device.
@@ -47,7 +47,7 @@ npm run dev
 
 Open the local URL printed by Vite (normally http://127.0.0.1:5173).
 
-## Model manager
+## Local voice\n\nOn Windows, install dependencies with `pip install -r requirements.txt`. Select **Les opp** under an assistant reply to speak it with the Windows voice installed on the PC. Speech is local. Microphone input and voice cloning are not yet implemented. See `docs/VOICE-ENGINE.md` for the VoiceStudio licence review and consent requirements.\n\n## Model manager
 
 Open **AI-modeller** in the dashboard. Enter an Ollama model name, for example `llama3.2:3b`, and select **Last ned**. Downloads are handled by the local Ollama service and may take time or use substantial disk space.
 
