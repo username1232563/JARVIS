@@ -2,6 +2,15 @@ import { useEffect, useState } from "react";
 
 const API = "http://127.0.0.1:8000";
 
+function taskSummary(task) {
+  try {
+    const payload = JSON.parse(task.payload || "{}");
+    return payload.content || payload.filename || "";
+  } catch {
+    return "";
+  }
+}
+
 export default function App() {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState(() => {
@@ -10,6 +19,7 @@ export default function App() {
   });
   const [status, setStatus] = useState("Sjekker Ollama…");
   const [busy, setBusy] = useState(false);
+  const [responseTiming, setResponseTiming] = useState(null);
   const [models, setModels] = useState([]);
   const [activeModel, setActiveModel] = useState("gpt-oss:20b");
   const [modelName, setModelName] = useState("");
@@ -197,6 +207,8 @@ export default function App() {
     setMessage("");
     setBusy(true);
     let accumulated = "";
+    const startedAt = performance.now();
+    let firstTokenAt = null;
     try {
       const response = await fetch(API + "/api/chat/stream", {
         method: "POST",
@@ -215,6 +227,7 @@ export default function App() {
         const event = JSON.parse(line);
         if (event.error) throw new Error(event.error);
         if (typeof event.token === "string") {
+          if (firstTokenAt === null) firstTokenAt = performance.now();
           accumulated += event.token;
           setMessages((items) => {
             const next = [...items];
@@ -235,6 +248,8 @@ export default function App() {
       buffer += decoder.decode();
       if (buffer.trim()) handleLine(buffer);
       if (!accumulated.trim()) throw new Error("JARVIS returnerte et tomt svar.");
+      const finishedAt = performance.now();
+      setResponseTiming({ firstTokenMs: Math.round((firstTokenAt || finishedAt) - startedAt), totalMs: Math.round(finishedAt - startedAt) });
     } catch (error) {
       setMessages((items) => {
         const next = [...items];
@@ -328,7 +343,7 @@ export default function App() {
           <p className="muted">Oppgaver blir ikke utført før du trykker Godkjenn. Foreløpig kan JARVIS lagre et notat i sin lokale hukommelse.</p>
           <form className="model-form" onSubmit={createTask}><input value={taskDraft} onChange={(e) => setTaskDraft(e.target.value)} placeholder="Hva skal JARVIS lagre i hukommelsen?" aria-label="Oppgaveinnhold" /><button type="submit" disabled={!taskDraft.trim()}>Opprett oppgave</button></form>
           {taskStatus && <p className="model-status">{taskStatus}</p>}
-          <div className="model-list">{tasks.map((task) => <div className="model-row" key={task.id}><div><strong>{task.title}</strong><small>{task.payload ? JSON.parse(task.payload).content : ""} · {task.status === "awaiting_approval" ? "Venter på godkjenning" : task.status === "completed" ? "Fullført" : "Avbrutt"}</small></div>{task.status === "awaiting_approval" && <div className="model-actions"><button className="selected-button" onClick={() => updateTask(task.id, "approve")}>Godkjenn</button><button className="delete-button" onClick={() => updateTask(task.id, "cancel")}>Avbryt</button></div>}</div>)}{tasks.length === 0 && <p className="muted">Ingen oppgaver ennå.</p>}</div>
+          <div className="model-list">{tasks.map((task) => <div className="model-row" key={task.id}><div><strong>{task.title}</strong><small>{taskSummary(task)} · {task.status === "awaiting_approval" ? "Venter på godkjenning" : task.status === "completed" ? "Fullført" : task.status === "failed" ? "Feilet" : "Avbrutt"}</small></div>{task.status === "awaiting_approval" && <div className="model-actions"><button className="selected-button" onClick={() => updateTask(task.id, "approve")}>Godkjenn</button><button className="delete-button" onClick={() => updateTask(task.id, "cancel")}>Avbryt</button></div>}</div>)}{tasks.length === 0 && <p className="muted">Ingen oppgaver ennå.</p>}</div>
         </section>}
         {showMemory && <section className="models-card">
           <div className="section-heading"><div><span className="eyebrow">LOKAL SQLITE-DATABASE</span><h2>JARVIS-hukommelse</h2></div><button className="secondary-button" onClick={loadMemory}>Oppdater</button></div>
@@ -350,7 +365,7 @@ export default function App() {
           <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><div className="chat-actions"><button className="secondary-button" onClick={clearChat}>Ny samtale</button><button className="model-tag model-button" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); }}>{activeModel}</button></div></div>
           <div className="messages" aria-live="polite">{messages.map((item, index) => <div className={`message ${item.role}`} key={index}><span className="message-label">{item.role === "user" ? "DEG" : "JARVIS"}</span><p>{item.content}</p></div>)}{busy && <div className="message assistant"><span className="message-label">JARVIS</span><p className="thinking">Tenker…</p></div>}</div>
           <form className="composer" onSubmit={sendMessage}><input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Skriv en melding til JARVIS…" aria-label="Melding til JARVIS" /><button type="submit" disabled={busy || !message.trim()}>{busy ? "…" : "Send"}</button></form>
-          <p className="privacy-note">Samtalehistorikken lagres lokalt i nettleseren. JARVIS bruker Ollama lokalt.</p>
+          <p className="privacy-note">Samtalehistorikken lagres lokalt i nettleseren. JARVIS bruker Ollama lokalt. {responseTiming && "Første tekst: " + (responseTiming.firstTokenMs / 1000).toFixed(1) + " s · Totalt: " + (responseTiming.totalMs / 1000).toFixed(1) + " s"}</p>
         </section>
       </section>
     </main>
