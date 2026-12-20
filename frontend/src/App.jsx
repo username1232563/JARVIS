@@ -28,6 +28,12 @@ export default function App() {
   const [showSkills, setShowSkills] = useState(false);
   const [skills, setSkills] = useState([]);
   const [skillStatus, setSkillStatus] = useState("");
+  const [showFiles, setShowFiles] = useState(false);
+  const [files, setFiles] = useState([]);
+  const [fileName, setFileName] = useState("");
+  const [fileDraft, setFileDraft] = useState("");
+  const [fileStatus, setFileStatus] = useState("");
+  const [selectedFile, setSelectedFile] = useState(null);
 
   async function refreshModels() {
     try {
@@ -63,6 +69,42 @@ export default function App() {
       setSkills((items) => items.map((item) => item.id === skill.id ? data.skill : item));
       setSkillStatus(data.skill.name + (data.skill.enabled ? " er aktivert." : " er deaktivert."));
     } catch (error) { setSkillStatus(error.message); }
+  }
+
+  async function loadFiles() {
+    try {
+      const response = await fetch(API + "/api/files");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke hente filer");
+      setFiles(data.files || []);
+    } catch (error) { setFileStatus(error.message); }
+  }
+
+  async function openFile(name) {
+    try {
+      const response = await fetch(API + "/api/files/" + encodeURIComponent(name));
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke åpne filen");
+      setSelectedFile(data);
+    } catch (error) { setFileStatus(error.message); }
+  }
+
+  async function requestFile(event) {
+    event.preventDefault();
+    const filename = fileName.trim();
+    const content = fileDraft;
+    if (!filename || !content.trim()) return;
+    try {
+      const response = await fetch(API + "/api/tasks", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task_type: "create_workspace_file", filename, content })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke opprette filoppgave");
+      setFileName(""); setFileDraft("");
+      setFileStatus("Filoppgaven er opprettet. Godkjenn den under Oppgaver for å opprette filen.");
+      loadTasks();
+    } catch (error) { setFileStatus(error.message); }
   }
 
   async function loadTasks() {
@@ -193,16 +235,30 @@ export default function App() {
         <div className="brand"><span className="brand-mark">J</span><div><strong>JARVIS</strong><small>PERSONAL AI</small></div></div>
         <div className="nav-label">ARBEIDSOMRÅDE</div>
         <button className="nav-item active">⌂ <span>Oversikt</span></button>
-        <button className="nav-item" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); }}>◈ <span>AI-modeller</span></button>
-        <button className="nav-item" onClick={() => { setShowMemory(!showMemory); setShowModels(false); setShowTasks(false); setShowSkills(false); loadMemory(); }}>✧ <span>Hukommelse</span></button>
-        <button className="nav-item" onClick={() => { setShowTasks(!showTasks); setShowModels(false); setShowMemory(false); setShowSkills(false); loadTasks(); }}>✓ <span>Oppgaver</span></button>
-        <button className="nav-item" onClick={() => { setShowSkills(!showSkills); setShowModels(false); setShowMemory(false); setShowTasks(false); loadSkills(); }}>⌘ <span>Ferdigheter</span></button>
-        <button className="nav-item" disabled>▤ <span>Filer · kommer</span></button>
+        <button className="nav-item" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); }}>◈ <span>AI-modeller</span></button>
+        <button className="nav-item" onClick={() => { setShowMemory(!showMemory); setShowModels(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); loadMemory(); }}>✧ <span>Hukommelse</span></button>
+        <button className="nav-item" onClick={() => { setShowTasks(!showTasks); setShowModels(false); setShowMemory(false); setShowSkills(false); setShowFiles(false); loadTasks(); }}>✓ <span>Oppgaver</span></button>
+        <button className="nav-item" onClick={() => { setShowSkills(!showSkills); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowFiles(false); loadSkills(); }}>⌘ <span>Ferdigheter</span></button>
+        <button className="nav-item" onClick={() => { setShowFiles(!showFiles); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setSelectedFile(null); loadFiles(); }}>▤ <span>Filer</span></button>
         <button className="nav-item" disabled>⚙ <span>Automatisering · kommer</span></button>
         <div className="sidebar-bottom"><span className="status-dot" /> Lokal AI · Privat på PC-en</div>
       </aside>
       <section className="main-panel">
         <header className="topbar"><div><span className="eyebrow">PERSONLIG ASSISTENT</span><h1>Kontrollsenter</h1></div><div className="connection"><span className="status-dot" />{status}</div></header>
+        {showFiles && <section className="models-card">
+          <div className="section-heading"><div><span className="eyebrow">SANDBOX · LOKAL TEKSTLAGRING</span><h2>JARVIS-filer</h2></div><button className="secondary-button" onClick={loadFiles}>Oppdater</button></div>
+          <p className="muted">JARVIS kan bare vise og åpne tekstfiler i sitt eget arbeidsområde. Nye filer krever godkjenning før de opprettes.</p>
+          <p className="model-status">Lagringssted: %LOCALAPPDATA%\\JARVIS\\workspace</p>
+          <form className="model-form file-form" onSubmit={requestFile}>
+            <input value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="Filnavn, f.eks. prosjekt.txt" aria-label="Filnavn" />
+            <textarea value={fileDraft} onChange={(e) => setFileDraft(e.target.value)} placeholder="Skriv innholdet i tekstfilen…" aria-label="Filinnhold" rows={5} />
+            <button type="submit" disabled={!fileName.trim() || !fileDraft.trim()}>Be om å opprette fil</button>
+          </form>
+          {fileStatus && <p className="model-status">{fileStatus}</p>}
+          <div className="model-list">{files.map((file) => <div className="model-row" key={file.name}><div><strong>{file.name}</strong><small>{file.size} byte</small></div><button className="secondary-button" onClick={() => openFile(file.name)}>Åpne</button></div>)}{files.length === 0 && <p className="muted">Ingen tekstfiler i arbeidsområdet ennå.</p>}</div>
+          {selectedFile && <div className="file-preview"><div className="section-heading"><strong>{selectedFile.name}</strong><button className="secondary-button" onClick={() => setSelectedFile(null)}>Lukk</button></div><pre>{selectedFile.content}</pre></div>}
+          <button className="secondary-button" onClick={() => { setShowFiles(false); setShowTasks(true); loadTasks(); }}>Se oppgaver for godkjenning</button>
+        </section>}
         {showSkills && <section className="models-card">
           <div className="section-heading"><div><span className="eyebrow">SKILL ENGINE · MODULER</span><h2>JARVIS-ferdigheter</h2></div><button className="secondary-button" onClick={loadSkills}>Oppdater</button></div>
           <p className="muted">Ferdigheter er separate, registrerte moduler. Du kan slå dem av og på. Deaktiverte ferdigheter kan ikke utføre nye oppgaver, heller ikke oppgaver som allerede venter på godkjenning.</p>
