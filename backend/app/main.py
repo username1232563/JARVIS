@@ -209,7 +209,8 @@ async def delete_model(model_name: str) -> dict:
 class TaskCreateRequest(BaseModel):
     task_type: str = Field(pattern="^(save_memory_note|create_workspace_file|launch_app)$")
     content: str = Field(default="", max_length=100000)
-    filename: str | None = Field(default=None, max_length=84)\n    app_id: str | None = Field(default=None, max_length=32)
+    filename: str | None = Field(default=None, max_length=84)
+    app_id: str | None = Field(default=None, max_length=32)
 
 
 class MemoryNoteRequest(BaseModel):
