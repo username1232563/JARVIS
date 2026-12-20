@@ -1,16 +1,17 @@
 # JARVIS AI
 
-JARVIS is a local-first personal AI assistant for Windows. The current stack is React + Vite, FastAPI and a locally running Ollama instance.
+JARVIS is a local-first personal AI assistant for Windows. The current stack is React + Vite, FastAPI and a locally running Ollama instance. SQLite uses WAL mode and cached schema initialization to avoid repeating setup work on every request.
 
 ## Current features
 
-- Local chat through Ollama.
-- Conversation context is sent with each chat request.
+- Local chat through Ollama with token-by-token streaming, so text appears while the model is generating.
+- Reused HTTP connections, bounded conversation context and a 10-minute model keep-alive to reduce avoidable overhead.
+- Conversation context is sent with each chat request; only the latest 12 user/assistant turns and 12 recent memory notes are included. Browser history cannot inject system messages.
 - Chat history is saved in the browser on the current device.
 - SQLite stores approved memory notes and the active model selection across backend restarts.
 - Memory notes can be viewed, added and deleted in the dashboard; saved notes are included as context in later chats.
 - Model manager: list installed models, download models with live progress, choose the active model and remove inactive models.
-- API health status and clear connection errors.
+- API health status, clearer timeout errors and response timing (time to first token and total time).
 - Built-in Skill Engine with a registry, permission declarations, persistent enable/disable controls and execution checks at approval time.
 - Audit history for skill activation changes and task completion/cancellation.
 - Dashboard file manager for the dedicated text workspace; file creation requires task approval.
@@ -79,10 +80,11 @@ JARVIS must not execute arbitrary shell commands or perform sensitive external a
 
 ## Planned work
 
-1. Persistent local conversation database and searchable memory.
-2. Settings page and model configuration persistence.
-3. Permission-controlled file tools with a sandbox.
-4. Voice input and speech output.
-5. Browser research and automation with approval gates.
-6. Optional integrations (email, Discord and calendar) using official APIs and explicit account authorization.
-7. Packaging as a Windows desktop app.
+1. **AI Task Planner:** turn natural-language requests into structured, permission-checked task proposals; show a plan, required permissions and expected changes; execute only after explicit approval.
+2. Persistent local conversation database and searchable memory.
+3. Settings page and model configuration persistence.
+4. Permission-controlled file tools with a sandbox.
+5. Voice input and speech output.
+6. Browser research and automation with approval gates.
+7. Optional integrations (email, Discord and calendar) using official APIs and explicit account authorization.
+8. Packaging as a Windows desktop app.
