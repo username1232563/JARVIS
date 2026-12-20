@@ -12,7 +12,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .ollama_client import OLLAMA_URL, generate_reply, stream_reply, get_active_model, set_active_model, get_http_client, close_http_client
-from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events)
+from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events, get_setting)
 from .workspace import list_text_files, read_text_file, search_text_files
 from .voice import voice_status, speak_text, list_voices, set_voice
 from .system_status import get_system_status
@@ -95,7 +95,7 @@ async def get_voice_status() -> dict:
 @app.get("/api/voice/voices")
 async def get_voice_options() -> dict:
     try:
-        return {"voices": await asyncio.to_thread(list_voices)}
+        return {"voices": await asyncio.to_thread(list_voices), "selected_voice": get_setting("voice_id", "")}
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
