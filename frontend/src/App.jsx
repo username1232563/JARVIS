@@ -50,6 +50,9 @@ export default function App() {
   const [skillStatus, setSkillStatus] = useState("");
   const [auditEvents, setAuditEvents] = useState([]);
   const [showFiles, setShowFiles] = useState(false);
+  const [showSystem, setShowSystem] = useState(false);
+  const [systemInfo, setSystemInfo] = useState(null);
+  const [systemStatus, setSystemStatus] = useState("");
   const [files, setFiles] = useState([]);
   const [fileName, setFileName] = useState("");
   const [fileDraft, setFileDraft] = useState("");
@@ -106,6 +109,16 @@ export default function App() {
       setSkillStatus(data.skill.name + (data.skill.enabled ? " er aktivert." : " er deaktivert."));
       loadAudit();
     } catch (error) { setSkillStatus(error.message); }
+  }
+
+  async function loadSystemStatus() {
+    try {
+      const response = await fetch(API + "/api/system/status");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke hente PC-status");
+      setSystemInfo(data);
+      setSystemStatus("");
+    } catch (error) { setSystemStatus(error.message); }
   }
 
   async function loadFiles() {
@@ -323,16 +336,28 @@ export default function App() {
         <div className="brand"><span className="brand-mark">J</span><div><strong>JARVIS</strong><small>PERSONAL AI</small></div></div>
         <div className="nav-label">ARBEIDSOMRÅDE</div>
         <button className="nav-item active">⌂ <span>Oversikt</span></button>
+        <button className="nav-item" onClick={() => { setShowSystem(!showSystem); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); loadSystemStatus(); }}>▥ <span>PC-status</span></button>
         <button className="nav-item" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); }}>◈ <span>AI-modeller</span></button>
-        <button className="nav-item" onClick={() => { setShowMemory(!showMemory); setShowModels(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); loadMemory(); }}>✧ <span>Hukommelse</span></button>
-        <button className="nav-item" onClick={() => { setShowTasks(!showTasks); setShowModels(false); setShowMemory(false); setShowSkills(false); setShowFiles(false); loadTasks(); }}>✓ <span>Oppgaver</span></button>
-        <button className="nav-item" onClick={() => { setShowSkills(!showSkills); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowFiles(false); loadSkills(); }}>⌘ <span>Ferdigheter</span></button>
-        <button className="nav-item" onClick={() => { setShowFiles(!showFiles); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setSelectedFile(null); loadFiles(); }}>▤ <span>Filer</span></button>
+        <button className="nav-item" onClick={() => { setShowMemory(!showMemory); setShowModels(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); loadMemory(); }}>✧ <span>Hukommelse</span></button>
+        <button className="nav-item" onClick={() => { setShowTasks(!showTasks); setShowModels(false); setShowMemory(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); loadTasks(); }}>✓ <span>Oppgaver</span></button>
+        <button className="nav-item" onClick={() => { setShowSkills(!showSkills); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowFiles(false); setShowSystem(false); loadSkills(); }}>⌘ <span>Ferdigheter</span></button>
+        <button className="nav-item" onClick={() => { setShowFiles(!showFiles); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowSystem(false); setSelectedFile(null); loadFiles(); }}>▤ <span>Filer</span></button>
         <button className="nav-item" disabled>⚙ <span>Automatisering · kommer</span></button>
         <div className="sidebar-bottom"><span className="status-dot" /> Lokal AI · Privat på PC-en</div>
       </aside>
       <section className="main-panel">
         <header className="topbar"><div><span className="eyebrow">PERSONLIG ASSISTENT</span><h1>Kontrollsenter</h1></div><div className="connection"><span className="status-dot" />{status}</div></header>
+        {showSystem && <section className="models-card">
+          <div className="section-heading"><div><span className="eyebrow">SYSTEM · LOKALT</span><h2>PC-oversikt</h2></div><button className="secondary-button" onClick={loadSystemStatus}>Oppdater</button></div>
+          {systemStatus && <p className="model-status">{systemStatus}</p>}
+          {systemInfo && <><p className="muted">{systemInfo.platform} · {systemInfo.processor} · {systemInfo.logical_cpus} logiske kjerner</p>
+            <div className="system-grid">
+              <div className="system-metric"><span>CPU-BRUK</span><strong>{systemInfo.cpu_percent}%</strong><small>{systemInfo.logical_cpus} kjerner</small></div>
+              <div className="system-metric"><span>RAM-BRUK</span><strong>{systemInfo.memory.percent}%</strong><small>{systemInfo.memory.used_gb} / {systemInfo.memory.total_gb} GB</small></div>
+              <div className="system-metric"><span>DISK-BRUK</span><strong>{systemInfo.disk.percent}%</strong><small>{systemInfo.disk.free_gb} GB ledig av {systemInfo.disk.total_gb} GB</small></div>
+              <div className="system-metric"><span>GPU</span><strong>{systemInfo.gpu ? systemInfo.gpu.name : "Ikke funnet"}</strong><small>{systemInfo.gpu ? systemInfo.gpu.memory_used_mb + " / " + systemInfo.gpu.memory_total_mb + " MB · " + systemInfo.gpu.utilization_percent + "% bruk" : "NVIDIA nvidia-smi er ikke tilgjengelig"}</small></div>
+            </div></>}
+        </section>}
         {showFiles && <section className="models-card">
           <div className="section-heading"><div><span className="eyebrow">SANDBOX · LOKAL TEKSTLAGRING</span><h2>JARVIS-filer</h2></div><button className="secondary-button" onClick={loadFiles}>Oppdater</button></div>
           <p className="muted">JARVIS kan bare vise og åpne tekstfiler i sitt eget arbeidsområde. Nye filer krever godkjenning før de opprettes.</p>
