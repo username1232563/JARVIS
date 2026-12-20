@@ -11,13 +11,14 @@ This roadmap is ordered by dependency and safety.
 
 ## Next engineering milestones
 - [x] SQLite settings and user-managed memory notes
-- [x] Task Engine foundation: persistent task queue, approval/cancel lifecycle and allowlisted memory-note action
+- [x] Task Engine foundation: persistent task queue, approval/cancel lifecycle and allowlisted actions
+- [x] Sandboxed text workspace: list/read text files and create new files only after approval
 - [ ] SQLite conversation store, searchable history and explicit memory controls
 - [x] Persist active model and app preferences across restarts
 - [ ] Expand Task Engine with a permission-scoped tool registry and audit log
 - [ ] Automated backend and frontend tests in GitHub Actions
 - [ ] Structured tool registry with schemas, permission scopes and audit log
-- [ ] Safe file browser limited to a user-approved JARVIS workspace
+- [x] Safe file browser limited to a dedicated JARVIS workspace
 - [ ] Voice input/output with clear microphone and recording indicators
 - [ ] Browser automation in an isolated browser profile, with approval before submissions
 - [ ] Official OAuth integrations for email/calendar/Discord
