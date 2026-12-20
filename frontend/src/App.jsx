@@ -4,7 +4,10 @@ const API = "http://127.0.0.1:8000";
 
 export default function App() {
   const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState(() => {\n    try { return JSON.parse(localStorage.getItem("jarvis-chat-history")) || [{ role: "assistant", content: "Hei! Jeg er JARVIS. Hva skal vi jobbe med?" }]; }\n    catch { return [{ role: "assistant", content: "Hei! Jeg er JARVIS. Hva skal vi jobbe med?" }]; }\n  });
+  const [messages, setMessages] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("jarvis-chat-history")) || [{ role: "assistant", content: "Hei! Jeg er JARVIS. Hva skal vi jobbe med?" }]; }
+    catch { return [{ role: "assistant", content: "Hei! Jeg er JARVIS. Hva skal vi jobbe med?" }]; }
+  });
   const [status, setStatus] = useState("Sjekker Ollama…");
   const [busy, setBusy] = useState(false);
   const [models, setModels] = useState([]);
