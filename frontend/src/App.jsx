@@ -55,6 +55,8 @@ export default function App() {
   const [systemInfo, setSystemInfo] = useState(null);
   const [systemStatus, setSystemStatus] = useState("");
   const [files, setFiles] = useState([]);
+  const [fileSearchQuery, setFileSearchQuery] = useState("");
+  const [fileSearchResults, setFileSearchResults] = useState([]);
   const [fileName, setFileName] = useState("");
   const [fileDraft, setFileDraft] = useState("");
   const [fileStatus, setFileStatus] = useState("");
@@ -129,6 +131,19 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Kunne ikke hente filer");
       setFiles(data.files || []);
+    } catch (error) { setFileStatus(error.message); }
+  }
+
+  async function searchFiles(event) {
+    event.preventDefault();
+    const query = fileSearchQuery.trim();
+    if (!query) return;
+    try {
+      const response = await fetch(API + "/api/files/search?q=" + encodeURIComponent(query));
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke søke i filer");
+      setFileSearchResults(data.results || []);
+      setFileStatus((data.results || []).length + " treff i JARVIS-arbeidsområdet.");
     } catch (error) { setFileStatus(error.message); }
   }
 
@@ -386,6 +401,8 @@ export default function App() {
           <div className="section-heading"><div><span className="eyebrow">SANDBOX · LOKAL TEKSTLAGRING</span><h2>JARVIS-filer</h2></div><button className="secondary-button" onClick={loadFiles}>Oppdater</button></div>
           <p className="muted">JARVIS kan bare vise og åpne tekstfiler i sitt eget arbeidsområde. Nye filer krever godkjenning før de opprettes.</p>
           <p className="model-status">Lagringssted: %LOCALAPPDATA%\\JARVIS\\workspace</p>
+          <form className="model-form" onSubmit={searchFiles}><input value={fileSearchQuery} onChange={(e) => setFileSearchQuery(e.target.value)} placeholder="Søk i JARVIS sine tekstfiler…" aria-label="Søk i tekstfiler" /><button type="submit" disabled={!fileSearchQuery.trim()}>Søk</button></form>
+          {fileSearchResults.length > 0 && <div className="model-list">{fileSearchResults.map((match, index) => <div className="model-row" key={match.name + "-" + match.line + "-" + index}><div><strong>{match.name} · linje {match.line}</strong><small>{match.snippet}</small></div><button className="secondary-button" onClick={() => openFile(match.name)}>Åpne</button></div>)}</div>}
           <form className="model-form file-form" onSubmit={requestFile}>
             <input value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="Filnavn, f.eks. prosjekt.txt" aria-label="Filnavn" />
             <textarea value={fileDraft} onChange={(e) => setFileDraft(e.target.value)} placeholder="Skriv innholdet i tekstfilen…" aria-label="Filinnhold" rows={5} />
