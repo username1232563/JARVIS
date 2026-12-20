@@ -79,6 +79,7 @@ async function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  if (!gotLock) return;
   app.setAppUserModelId("com.jarvis.localassistant");
   if (app.isPackaged) {
     const uiRoot = path.join(process.resourcesPath, "ui");
