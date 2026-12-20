@@ -5,7 +5,7 @@ import sqlite3
 import threading
 from pathlib import Path
 
-from .workspace import create_text_file
+from .workspace import create_text_file\nfrom .app_launcher import launch_approved_app
 from .skills import list_skill_definitions
 
 _INITIALIZE_LOCK = threading.Lock()
@@ -163,7 +163,7 @@ def approve_task(task_id: int) -> dict | None:
         if row["status"] != "awaiting_approval":
             raise ValueError("Oppgaven venter ikke på godkjenning.")
         payload = json.loads(row["payload"])
-        skill_id = "memory_notes" if row["task_type"] == "save_memory_note" else "workspace_files" if row["task_type"] == "create_workspace_file" else None
+        skill_id = "memory_notes" if row["task_type"] == "save_memory_note" else "workspace_files" if row["task_type"] == "create_workspace_file" else "app_launcher" if row["task_type"] == "launch_app" else None
         skill = db.execute("SELECT enabled FROM skills WHERE skill_id = ?", (skill_id,)).fetchone() if skill_id else None
         if skill is None or not skill["enabled"]:
             raise ValueError("Denne ferdigheten er deaktivert eller ikke registrert.")
