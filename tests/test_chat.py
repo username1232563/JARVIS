@@ -66,7 +66,7 @@ class ChatContextTests(unittest.TestCase):
     def test_voice_speak_rejects_empty_text(self):
         with TestClient(main.app) as client:
             response = client.post("/api/voice/speak", json={"text": " "})
-        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.status_code, 400)
 
     def test_chat_request_limits_history_size(self):
         with self.assertRaises(ValidationError):
