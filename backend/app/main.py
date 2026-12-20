@@ -110,6 +110,8 @@ async def health() -> dict:
 
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest) -> ChatResponse:
+    if not request.message.strip():
+        raise HTTPException(status_code=400, detail="Meldingen kan ikke være tom.")
     try:
         history = [{"role": item.role, "content": item.content} for item in request.history]
         reply = await generate_reply(request.message.strip(), history)
@@ -125,6 +127,8 @@ async def chat(request: ChatRequest) -> ChatResponse:
 
 @app.post("/api/chat/stream")
 async def chat_stream(request: ChatRequest) -> StreamingResponse:
+    if not request.message.strip():
+        raise HTTPException(status_code=400, detail="Meldingen kan ikke være tom.")
     history = [{"role": item.role, "content": item.content} for item in request.history]
 
     async def events() -> AsyncIterator[str]:
