@@ -67,3 +67,28 @@ def create_text_file(filename: str, content: str) -> dict:
     except FileExistsError as exc:
         raise FileExistsError("En fil med dette navnet finnes allerede. Ingen filer ble overskrevet.") from exc
     return {"name": target.name, "size": len(encoded)}
+
+
+def search_text_files(query: str) -> list[dict]:
+    """Search only regular UTF-8 text files in the JARVIS workspace."""
+    if not isinstance(query, str) or not query.strip() or len(query.strip()) > 100:
+        raise ValueError("Søket må være mellom 1 og 100 tegn.")
+    needle = query.strip().casefold()
+    matches = []
+    for item in sorted(workspace_path().iterdir(), key=lambda entry: entry.name.lower()):
+        if item.is_symlink() or not item.is_file() or item.suffix.lower() != ".txt":
+            continue
+        try:
+            data = read_text_file(item.name)
+        except (OSError, ValueError):
+            continue
+        for line_number, line in enumerate(data["content"].splitlines(), start=1):
+            if needle in line.casefold():
+                matches.append({
+                    "name": item.name,
+                    "line": line_number,
+                    "snippet": line.strip()[:240],
+                })
+                if len(matches) >= 50:
+                    return matches
+    return matches
