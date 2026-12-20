@@ -15,7 +15,6 @@ class AppLauncherTests(unittest.TestCase):
         self.env = patch.dict(os.environ, {"LOCALAPPDATA": self.temp_dir.name})
         self.env.start()
         database.initialize()
-        database.set_skill_enabled("app_launcher", True)
 
     def tearDown(self):
         self.env.stop()
@@ -42,6 +41,7 @@ class AppLauncherTests(unittest.TestCase):
 
     @patch("backend.app.database.launch_approved_app", return_value={"name": "Notisblokk", "status": "launched"})
     def test_task_launch_waits_for_approval(self, launch):
+        database.set_skill_enabled("app_launcher", True)
         task = database.create_task("launch_app", "Åpne Notisblokk", '{"app_id":"notepad"}')
         self.assertEqual(task["status"], "awaiting_approval")
         completed = database.approve_task(task["id"])
@@ -49,7 +49,6 @@ class AppLauncherTests(unittest.TestCase):
         launch.assert_called_once_with("notepad")
 
     def test_launcher_is_disabled_by_default_on_fresh_database(self):
-        database.set_skill_enabled("app_launcher", False)
         self.assertFalse(database.is_skill_enabled("app_launcher"))
         with TestClient(app) as client:
             response = client.get("/api/apps")
