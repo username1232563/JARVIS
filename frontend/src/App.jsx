@@ -89,6 +89,7 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Kunne ikke hente stemmer");
       setVoices(data.voices || []);
+      setSelectedVoice(data.selected_voice || "");
       setVoiceStatusMessage((data.voices || []).length ? "Lokale Windows-stemmer er klare." : "Ingen Windows-stemmer ble funnet.");
     } catch (error) { setVoiceStatusMessage(error.message); }
   }
@@ -177,7 +178,6 @@ export default function App() {
       setFiles(data.files || []);
     } catch (error) { setFileStatus(error.message); }
   }
-
   async function searchFiles(event) {    event.preventDefault();
     const query = fileSearchQuery.trim();
     if (!query) return;
@@ -309,6 +309,22 @@ export default function App() {
     catch (error) { setMemoryStatus(error.message); }
   }
 
+  async function updateMemoryMetadata(note) {
+    const entered = window.prompt("Etiketter, skilt med komma:", (note.tags || []).join(", "));
+    if (entered === null) return;
+    const tags = entered.split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, 10);
+    try {
+      const response = await fetch(API + "/api/memory/" + note.id + "/metadata", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tags, pinned: !note.pinned })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke oppdatere minnet");
+      setMemoryNotes((items) => items.map((item) => item.id === note.id ? data.note : item));
+      setMemoryStatus(data.note.pinned ? "Notatet er festet." : "Notatet er oppdatert.");
+    } catch (error) { setMemoryStatus(error.message); }
+  }
+
   async function removeMemory(id) {
     try { const response = await fetch(`${API}/api/memory/${id}`, { method: "DELETE" }); const data = await response.json(); if (!response.ok) throw new Error(data.detail || "Kunne ikke slette"); setMemoryNotes((items) => items.filter((item) => item.id !== id)); }
     catch (error) { setMemoryStatus(error.message); }
@@ -357,8 +373,7 @@ export default function App() {
       .slice(-12)
       .map((item) => ({ role: item.role, content: item.content.slice(0, 6000) }));
     setMessages((items) => [...items, { role: "user", content: text }, { role: "assistant", content: "" }]);
-    setMessage("");
-    setBusy(true);
+    setMessage("");    setBusy(true);
     const controller = new AbortController();
     activeChatRequest.current = controller;
     let accumulated = "";
@@ -536,25 +551,5 @@ export default function App() {
           <form className="model-form" onSubmit={searchMemory}><input value={memorySearchQuery} onChange={(e) => setMemorySearchQuery(e.target.value)} placeholder="Søk i lagrede minner…" aria-label="Søk i hukommelsen" /><button type="submit">Søk</button><button type="button" className="secondary-button" onClick={() => { setMemorySearchQuery(""); loadMemory(); }}>Vis alle</button></form>
           <form className="model-form" onSubmit={saveMemory}><input value={memoryDraft} onChange={(e) => setMemoryDraft(e.target.value)} placeholder="Skriv et notat JARVIS skal huske…" aria-label="Nytt minnenotat" /><button type="submit" disabled={!memoryDraft.trim()}>Lagre</button></form>
           {memoryStatus && <p className="model-status">{memoryStatus}</p>}
-          <div className="model-list">{memoryNotes.map((note) => <div className="model-row" key={note.id}><div><strong>{note.pinned ? "★ " : ""}{note.content}</strong><small>{new Date(note.created_at + "Z").toLocaleString("no-NO")}{note.tags?.length ? " · " + note.tags.join(", ") : ""}</small></div><button className="delete-button" onClick={() => removeMemory(note.id)}>Slett</button></div>)}{memoryNotes.length === 0 && <p className="muted">Ingen notater lagret ennå.</p>}</div>
+          <div className="model-list">{memoryNotes.map((note) => <div className="model-row" key={note.id}><div><strong>{note.pinned ? "★ " : ""}{note.content}</strong><small>{new Date(note.created_at + "Z").toLocaleString("no-NO")}{note.tags?.length ? " · " + note.tags.join(", ") : ""}</small></div><div className="model-actions"><button className="secondary-button" onClick={() => updateMemoryMetadata(note)}>{note.pinned ? "Løsne / etiketter" : "Fest / etiketter"}</button><button className="delete-button" onClick={() => removeMemory(note.id)}>Slett</button></div></div>)}{memoryNotes.length === 0 && <p className="muted">Ingen notater lagret ennå.</p>}</div>
         </section>}
-        {showModels && <section className="models-card">
-          <div className="section-heading"><div><span className="eyebrow">OLLAMA</span><h2>AI-modeller</h2></div><button className="secondary-button" onClick={refreshModels}>Oppdater</button></div>
-          <p className="muted">Last ned modeller direkte til Ollama på denne PC-en. Store modeller kan bruke mye lagringsplass og minne.</p>
-          <form className="model-form" onSubmit={downloadModel}><input value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder="Modellnavn, f.eks. llama3.2:3b" aria-label="Modellnavn" /><button type="submit" disabled={pulling || !modelName.trim()}>{pulling ? "Laster ned…" : "Last ned"}</button></form>
-          {pulling && <div className="progress-track"><div className="progress-fill" style={{ width: `${progress}%` }} /></div>}
-          {modelStatus && <p className="model-status">{modelStatus}{pulling ? ` · ${progress}%` : ""}</p>}
-          <p className="muted">Kjører nå: {runningModels.length ? runningModels.map((model) => model.name).join(", ") : "Ingen modell rapportert som aktiv i Ollama."}</p>
-          <div className="model-list">{models.map((model) => <div className="model-row" key={model.digest || model.name}><div><strong>{model.name}</strong><small>{model.details?.parameter_size || "Modell"} · {model.size ? `${(model.size / 1e9).toFixed(1)} GB` : ""}</small></div><div className="model-actions"><button className={activeModel === model.name ? "selected-button" : "secondary-button"} onClick={() => chooseModel(model.name)}>{activeModel === model.name ? "Aktiv" : "Bruk modell"}</button><button className="delete-button" onClick={() => removeModel(model.name)} disabled={activeModel === model.name}>Slett</button></div></div>)}{models.length === 0 && <p className="muted">Ingen modeller funnet. Sjekk at Ollama kjører.</p>}</div>
-        </section>}
-        <section className="welcome-card"><div><span className="eyebrow">JARVIS CORE · VERSJON 0.3</span><h2>Hva skal vi få gjort?</h2><p>Din lokale AI-assistent. Bygges ut med modeller, hukommelse og verktøy.</p></div><div className="orb"><span /></div></section>
-        <section className="chat-card">
-          <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><div className="chat-actions"><button className="secondary-button" onClick={exportChat}>Eksporter</button><button className="secondary-button" onClick={clearChat}>Ny samtale</button><button className="model-tag model-button" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); }}>{activeModel}</button></div></div>
-          <div className="messages" aria-live="polite">{messages.map((item, index) => <div className={`message ${item.role}`} key={index}><span className="message-label">{item.role === "user" ? "DEG" : "JARVIS"}</span><p>{item.content}</p>{item.role === "assistant" && <button className="secondary-button" type="button" onClick={async () => { try { const response = await fetch(API + "/api/voice/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: item.content.slice(0, 2500), voice_id: selectedVoice || undefined }) }); const data = await response.json(); if (!response.ok) window.alert(data.detail || "Kunne ikke starte tale."); } catch { window.alert("Kunne ikke koble til JARVIS tale."); } }}>Les opp</button>}</div>)}{busy && <div className="message assistant"><span className="message-label">JARVIS</span><p className="thinking">Tenker…</p></div>}</div>
-          <form className="composer" onSubmit={sendMessage}><input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Skriv en melding til JARVIS…" aria-label="Melding til JARVIS" /><button type="submit" disabled={busy || !message.trim()}>{busy ? "…" : "Send"}</button>{busy && <button type="button" className="stop-button" onClick={stopGeneration}>Stopp</button>}</form>
-          <p className="privacy-note">Samtalehistorikken lagres lokalt i nettleseren. JARVIS bruker Ollama lokalt. {responseTiming && "Første tekst: " + (responseTiming.firstTokenMs / 1000).toFixed(1) + " s · Totalt: " + (responseTiming.totalMs / 1000).toFixed(1) + " s"}</p>
-        </section>
-      </section>
-    </main>
-  );
-}
