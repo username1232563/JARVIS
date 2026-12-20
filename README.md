@@ -1,28 +1,28 @@
 # JARVIS AI
 
-A local-first personal AI assistant for Windows, powered by Ollama.
+JARVIS is a local-first personal AI assistant for Windows. The current stack is React + Vite, FastAPI and a locally running Ollama instance.
 
-## Current milestone
+## Current features
 
-This repository starts with a working foundation:
-- FastAPI backend
-- Ollama chat connection
-- React + Vite dashboard
-- Explicit approval boundaries for sensitive actions
-
-The assistant does **not** execute arbitrary shell commands, send messages, delete files, make purchases, or change accounts automatically. Those capabilities must be added as separate, permission-limited tools with confirmation.
+- Local chat through Ollama.
+- Conversation context is sent with each chat request.
+- Chat history is saved in the browser on the current device.
+- Model manager: list installed models, download models with live progress, choose the active model and remove inactive models.
+- API health status and clear connection errors.
+- Localhost-only backend defaults and explicit confirmation before deleting a model.
 
 ## Requirements
 
 - Windows 10/11
 - Python 3.11+
-- Node.js
+- Node.js (LTS recommended)
 - Ollama installed and running
-- A model available in Ollama (default: `gpt-oss:20b`)
 
-## Run the backend
+## Start JARVIS
 
-From the repository root:
+Open PowerShell in the repository folder.
+
+Backend (first terminal):
 
 ```powershell
 py -m venv .venv
@@ -31,11 +31,7 @@ pip install -r requirements.txt
 uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Backend health: http://127.0.0.1:8000/api/health
-
-## Run the dashboard
-
-In a second PowerShell window:
+Dashboard (second terminal):
 
 ```powershell
 cd frontend
@@ -43,30 +39,44 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite.
+Open the local URL printed by Vite (normally http://127.0.0.1:5173).
+
+## Model manager
+
+Open **AI-modeller** in the dashboard. Enter an Ollama model name, for example `llama3.2:3b`, and select **Last ned**. Downloads are handled by the local Ollama service and may take time or use substantial disk space.
+
+You can select an installed model as active. JARVIS prevents deleting the currently active model. The active model selection currently lasts until the backend restarts; set `JARVIS_OLLAMA_MODEL` to choose the startup default.
 
 ## Configuration
 
-Set an optional model override before starting the backend:
+Optional PowerShell environment variables:
 
 ```powershell
 $env:JARVIS_OLLAMA_MODEL = "gpt-oss:20b"
 $env:JARVIS_OLLAMA_URL = "http://127.0.0.1:11434"
 ```
 
-## Project structure
+## API
 
-```text
-backend/
-  app/
-    main.py
-    ollama_client.py
-frontend/
-  src/
-    App.jsx
-    main.jsx
-    style.css
-requirements.txt
-```
+- `GET /api/health` — backend and Ollama status.
+- `POST /api/chat` — chat with recent conversation context.
+- `GET /api/models` — list installed models.
+- `POST /api/models/pull` — stream model download progress.
+- `POST /api/models/active` — choose an installed model.
+- `DELETE /api/models/{model_name}` — remove a model.
 
-Never commit API keys, passwords, OAuth tokens, customer files, or private videos.
+## Safety and privacy
+
+The backend binds to localhost in the documented startup command. Do not expose it to the public internet without authentication, authorization, rate limits and a security review. Never commit API keys, passwords, OAuth tokens, customer files or private videos.
+
+JARVIS must not execute arbitrary shell commands or perform sensitive external actions without a separate permission-limited tool and user confirmation. Model downloads can consume significant storage, RAM and bandwidth. Chat history currently stays in this browser's local storage and is not encrypted or synchronized.
+
+## Planned work
+
+1. Persistent local conversation database and searchable memory.
+2. Settings page and model configuration persistence.
+3. Permission-controlled file tools with a sandbox.
+4. Voice input and speech output.
+5. Browser research and automation with approval gates.
+6. Optional integrations (email, Discord and calendar) using official APIs and explicit account authorization.
+7. Packaging as a Windows desktop app.
