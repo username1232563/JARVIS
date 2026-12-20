@@ -35,6 +35,7 @@ This roadmap is ordered by dependency and safety.
 - [ ] Windows desktop shell (Electron), local UI serving and controlled backend lifecycle
 - [ ] PyInstaller backend bundle and Windows installer (.exe) through CI
 - [ ] Extension Manager UI backed by the 50-entry catalog; implement and test extensions in priority order
+- [x] Safe allowlisted Windows app launcher with per-launch approval
 - [ ] Windows startup controls and signed release installer
 
 ## Safety rules
