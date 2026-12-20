@@ -341,7 +341,7 @@ async def get_tasks() -> dict:
 @app.post("/api/tasks")
 async def propose_task(request: TaskCreateRequest) -> dict:
     content = request.content.strip()
-    if request.task_type != "launch_app" and not content:
+    if request.task_type not in {"launch_app", "open_folder"} and not content:
         raise HTTPException(status_code=400, detail="Oppgaveinnholdet kan ikke være tomt.")
     skill_id = "memory_notes" if request.task_type == "save_memory_note" else "workspace_files" if request.task_type == "create_workspace_file" else "app_launcher"
     if not is_skill_enabled(skill_id):
