@@ -52,7 +52,8 @@ export default function App() {
     catch (error) { setMemoryStatus(error.message); }
   }
 
-  function clearChat() {\n    setMessages([{ role: "assistant", content: "Samtalen er nullstilt. Hva skal vi gjøre nå?" }]);\n  }
+  function clearChat() {
+    setMessages([{ role: "assistant", content: "Samtalen er nullstilt. Hva skal vi gjøre nå?" }]);\n  }
 
   async function chooseModel(name) {
     try {
