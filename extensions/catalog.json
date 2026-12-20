@@ -152,9 +152,9 @@
       "id": "notes",
       "name": "Notater",
       "category": "productivity",
-      "description": "Lagre og søk i lokale notater.",
+      "description": "Lagre, søk, merk og fest notater i lokal JARVIS-hukommelse.",
       "version": "0.1.0",
-      "status": "planned",
+      "status": "implemented",
       "enabled_by_default": false,
       "permissions": [
         "notes.read"
@@ -321,7 +321,7 @@
       "id": "speech-output",
       "name": "Tekst til tale",
       "category": "voice",
-      "description": "Les svar høyt med lokal Windows SAPI-talesyntese. Tilgjengelig fra Les opp-knappen under AI-svar.",
+      "description": "Les svar høyt med lokal Windows SAPI-talesyntese og velg mellom installerte Windows-stemmer.",
       "version": "0.1.0",
       "status": "implemented",
       "enabled_by_default": false,
