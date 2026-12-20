@@ -9,6 +9,14 @@ SKILLS = {
         "task_types": ["save_memory_note"],
         "built_in": True,
     },
+    "pc_status": {
+        "id": "pc_status",
+        "name": "PC-oversikt",
+        "description": "Vis CPU, RAM, disk og tilgjengelig NVIDIA GPU-status.",
+        "permissions": ["system.read"],
+        "task_types": [],
+        "built_in": True,
+    },
     "workspace_files": {
         "id": "workspace_files",
         "name": "Tekstfiler",
