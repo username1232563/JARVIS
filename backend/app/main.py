@@ -154,11 +154,15 @@ class MemoryNoteRequest(BaseModel):
 
 @app.get("/api/memory")
 async def get_memory() -> dict:
+    if not is_skill_enabled("memory_notes"):
+        raise HTTPException(status_code=403, detail="Ferdigheten Hukommelse er deaktivert.")
     return {"notes": list_memory_notes()}
 
 
 @app.post("/api/memory")
 async def create_memory(request: MemoryNoteRequest) -> dict:
+    if not is_skill_enabled("memory_notes"):
+        raise HTTPException(status_code=403, detail="Ferdigheten Hukommelse er deaktivert.")
     content = request.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="Notatet kan ikke være tomt.")
@@ -167,6 +171,8 @@ async def create_memory(request: MemoryNoteRequest) -> dict:
 
 @app.delete("/api/memory/{note_id}")
 async def remove_memory(note_id: int) -> dict:
+    if not is_skill_enabled("memory_notes"):
+        raise HTTPException(status_code=403, detail="Ferdigheten Hukommelse er deaktivert.")
     if note_id < 1 or not delete_memory_note(note_id):
         raise HTTPException(status_code=404, detail="Fant ikke notatet.")
     return {"status": "deleted", "id": note_id}
