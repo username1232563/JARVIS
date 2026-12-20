@@ -68,6 +68,19 @@ class ChatContextTests(unittest.TestCase):
             response = client.post("/api/voice/speak", json={"text": " "})
         self.assertEqual(response.status_code, 400)
 
+    def test_chat_endpoints_reject_whitespace_only_messages(self):
+        with TestClient(main.app) as client:
+            standard = client.post("/api/chat", json={"message": "   "})
+            streamed = client.post("/api/chat/stream", json={"message": "   "})
+        self.assertEqual(standard.status_code, 400)
+        self.assertEqual(streamed.status_code, 400)
+
+    def test_history_context_has_a_total_character_budget(self):
+        history = [{"role": "user", "content": "x" * 6000} for _ in range(12)]
+        with patch.object(ollama_client, "get_chat_memory_notes", return_value=[]):
+            messages = ollama_client._build_messages("Siste", history)
+        self.assertLessEqual(sum(len(item["content"]) for item in messages[1:-1]), 16000)
+
     def test_chat_request_limits_history_size(self):
         with self.assertRaises(ValidationError):
             ChatRequest.model_validate({
