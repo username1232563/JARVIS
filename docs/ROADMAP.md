@@ -16,7 +16,7 @@ This roadmap is ordered by dependency and safety.
 - [ ] SQLite conversation store, searchable history and explicit memory controls
 - [x] Persist active model and app preferences across restarts
 - [x] Expand Task Engine with a permission-scoped built-in skill registry and persistent enable/disable controls
-- [ ] Add a durable audit log for skill actions and permission changes
+- [x] Add a durable audit log for skill toggles and task completion/cancellation
 - [ ] Automated backend and frontend tests in GitHub Actions
 - [x] Structured built-in skill registry with declared permission scopes
 - [ ] Audit log for skill actions and permission changes
