@@ -53,7 +53,8 @@ export default function App() {
   }
 
   function clearChat() {
-    setMessages([{ role: "assistant", content: "Samtalen er nullstilt. Hva skal vi gjøre nå?" }]);\n  }
+    setMessages([{ role: "assistant", content: "Samtalen er nullstilt. Hva skal vi gjøre nå?" }]);
+  }
 
   async function chooseModel(name) {
     try {
