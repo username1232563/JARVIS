@@ -98,14 +98,14 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
     async def events() -> AsyncIterator[str]:
         try:
             async for token in stream_reply(request.message.strip(), history):
-                yield json.dumps({"token": token}, ensure_ascii=False) + "\\n"
-            yield json.dumps({"done": True}) + "\\n"
+                yield json.dumps({"token": token}, ensure_ascii=False) + "\n"
+            yield json.dumps({"done": True}) + "\n"
         except httpx.ConnectError:
-            yield json.dumps({"error": "Kan ikke koble til Ollama. Kontroller at Ollama kjører."}, ensure_ascii=False) + "\\n"
+            yield json.dumps({"error": "Kan ikke koble til Ollama. Kontroller at Ollama kjører."}, ensure_ascii=False) + "\n"
         except httpx.HTTPStatusError as exc:
-            yield json.dumps({"error": "Ollama svarte med HTTP-feil."}, ensure_ascii=False) + "\\n"
+            yield json.dumps({"error": "Ollama svarte med HTTP-feil."}, ensure_ascii=False) + "\n"
         except (httpx.TimeoutException, httpx.HTTPError, RuntimeError, ValueError) as exc:
-            yield json.dumps({"error": str(exc) or "Strømmingen ble avbrutt."}, ensure_ascii=False) + "\\n"
+            yield json.dumps({"error": str(exc) or "Strømmingen ble avbrutt."}, ensure_ascii=False) + "\n"
 
     return StreamingResponse(
         events(),
