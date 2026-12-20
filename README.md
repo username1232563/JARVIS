@@ -4,7 +4,8 @@ JARVIS is a local-first Windows desktop AI assistant. It uses a React + Vite int
 
 ## Working features
 
-- Streamed chat with Ollama and bounded conversation context.
+- Streamed chat with Ollama, bounded context and a stop-generation control.
+- Export the current conversation as a local text file.
 - Model manager: list, download, activate and remove local Ollama models.
 - Local chat history in the current browser profile.
 - SQLite memory notes included in later chats when the memory skill is enabled.
