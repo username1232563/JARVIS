@@ -27,7 +27,7 @@
       "status": "implemented",
       "enabled_by_default": false,
       "permissions": [
-        "read.system"
+        "system.read"
       ],
       "requires_approval": false
     },
