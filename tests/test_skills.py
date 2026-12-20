@@ -24,6 +24,12 @@ class SkillRegistryTests(unittest.TestCase):
         self.assertTrue(skills["workspace_files"]["built_in"])
         self.assertIn("workspace.create", skills["workspace_files"]["permissions"])
 
+    def test_pc_status_is_opt_in_and_can_be_enabled(self):
+        skills = {item["id"]: item for item in database.list_skills()}
+        self.assertFalse(skills["pc_status"]["enabled"])
+        updated = database.set_skill_enabled("pc_status", True)
+        self.assertTrue(updated["enabled"])
+
     def test_skill_toggle_persists(self):
         updated = database.set_skill_enabled("workspace_files", False)
         self.assertFalse(updated["enabled"])
