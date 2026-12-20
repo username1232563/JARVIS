@@ -22,7 +22,7 @@ SKILLS = {
         "name": "Appstarter",
         "description": "Åpne Notisblokk, Kalkulator, Paint og Filutforsker etter godkjenning.",
         "permissions": ["apps.launch"],
-        "task_types": ["launch_app"],
+        "task_types": ["launch_app", "open_folder"],
         "built_in": True,
     },
     "workspace_files": {
