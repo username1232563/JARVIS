@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "concurrently -k \"npm --prefix frontend run dev\" \"wait-on http://127.0.0.1:5173 && electron .\"",
     "build:ui": "npm --prefix frontend install && npm --prefix frontend run build",
-    "build:desktop": "npm run build:ui && electron-builder --win nsis"
+    "build:desktop": "npm run build:ui && electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
@@ -19,17 +19,32 @@
     "appId": "com.jarvis.localassistant",
     "productName": "JARVIS",
     "asar": true,
-    "directories": { "output": "release" },
+    "directories": {
+      "output": "release"
+    },
     "files": [
       "desktop/**/*",
       "package.json"
     ],
     "extraResources": [
-      { "from": "frontend/dist", "to": "ui" },
-      { "from": "backend-dist", "to": "backend" }
+      {
+        "from": "frontend/dist",
+        "to": "ui"
+      },
+      {
+        "from": "backend-dist",
+        "to": "backend"
+      }
     ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "artifactName": "JARVIS-Setup-${version}-${arch}.${ext}"
     },
     "nsis": {
