@@ -14,9 +14,11 @@ from pydantic import BaseModel, Field
 from .ollama_client import OLLAMA_URL, generate_reply, stream_reply, get_active_model, set_active_model, get_http_client, close_http_client
 from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events)
 from .workspace import list_text_files, read_text_file, search_text_files
-from .voice import voice_status, speak_text
+from .voice import voice_status, speak_text, list_voices, set_voice
 from .system_status import get_system_status
 from .app_launcher import list_approved_apps
+from .memory_v2 import list_notes as list_memory_v2, search_notes as search_memory_v2, update_metadata as update_memory_metadata
+from pathlib import Path
 import asyncio
 
 @asynccontextmanager
@@ -73,11 +75,38 @@ async def ollama_json(path: str) -> dict:
 
 class SpeakRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2500)
+    voice_id: str | None = Field(default=None, max_length=500)
+
+
+class VoiceSelectionRequest(BaseModel):
+    voice_id: str = Field(min_length=1, max_length=500)
+
+
+class MemoryMetadataRequest(BaseModel):
+    tags: list[str] = Field(default_factory=list, max_length=10)
+    pinned: bool = False
 
 
 @app.get("/api/voice/status")
 async def get_voice_status() -> dict:
     return voice_status()
+
+
+@app.get("/api/voice/voices")
+async def get_voice_options() -> dict:
+    try:
+        return {"voices": await asyncio.to_thread(list_voices)}
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/voice/selection")
+async def choose_voice(request: VoiceSelectionRequest) -> dict:
+    try:
+        await asyncio.to_thread(set_voice, request.voice_id)
+        return {"voice_id": request.voice_id, "status": "saved"}
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/voice/speak")
@@ -86,7 +115,7 @@ async def speak(request: SpeakRequest) -> dict:
     if not text:
         raise HTTPException(status_code=400, detail="Teksten kan ikke være tom.")
     try:
-        await asyncio.to_thread(speak_text, text)
+        await asyncio.to_thread(speak_text, text, request.voice_id)
         return {"status": "spoken", "characters": len(text)}
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -225,7 +254,7 @@ class MemoryNoteRequest(BaseModel):
 async def get_memory() -> dict:
     if not is_skill_enabled("memory_notes"):
         raise HTTPException(status_code=403, detail="Ferdigheten Hukommelse er deaktivert.")
-    return {"notes": list_memory_notes()}
+    return {"notes": list_memory_v2()}
 
 
 @app.post("/api/memory")
@@ -246,6 +275,45 @@ async def remove_memory(note_id: int) -> dict:
         raise HTTPException(status_code=404, detail="Fant ikke notatet.")
     return {"status": "deleted", "id": note_id}
 
+
+
+@app.get("/api/memory/search")
+async def search_memory(q: str = "") -> dict:
+    if not is_skill_enabled("memory_notes"):
+        raise HTTPException(status_code=403, detail="Ferdigheten Hukommelse er deaktivert.")
+    try:
+        return {"notes": search_memory_v2(q), "query": q.strip()}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/memory/{note_id}/metadata")
+async def update_memory_note_metadata(note_id: int, request: MemoryMetadataRequest) -> dict:
+    if not is_skill_enabled("memory_notes"):
+        raise HTTPException(status_code=403, detail="Ferdigheten Hukommelse er deaktivert.")
+    try:
+        note = update_memory_metadata(note_id, request.tags, request.pinned)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if note is None:
+        raise HTTPException(status_code=404, detail="Fant ikke notatet.")
+    return {"note": note}
+
+
+@app.get("/api/extensions/catalog")
+async def get_extension_catalog() -> dict:
+    catalog_path = Path(__file__).resolve().parents[2] / "extensions" / "catalog.json"
+    try:
+        catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=503, detail="Utvidelseskatalogen er ikke tilgjengelig.") from exc
+    return {"extensions": catalog.get("extensions", []), "policy": catalog.get("policy", {})}
+
+
+@app.get("/api/models/runtime")
+async def model_runtime() -> dict:
+    data = await ollama_json("/api/ps")
+    return {"running": data.get("models", []), "active_model": get_active_model()}
 
 @app.get("/api/apps")
 async def get_approved_apps() -> dict:
