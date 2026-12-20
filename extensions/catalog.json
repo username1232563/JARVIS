@@ -35,14 +35,14 @@
       "id": "app-launcher",
       "name": "Appstarter",
       "category": "system",
-      "description": "Åpne godkjente Windows-programmer.",
+      "description": "Åpne Notisblokk, Kalkulator, Paint og Filutforsker via fast allowlist. Krever aktivering og godkjenning for hver oppstart.",
       "version": "0.1.0",
-      "status": "planned",
+      "status": "implemented",
       "enabled_by_default": false,
       "permissions": [
         "apps.launch"
       ],
-      "requires_approval": false
+      "requires_approval": true
     },
     {
       "id": "window-manager",
