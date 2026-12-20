@@ -11,7 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .ollama_client import OLLAMA_URL, generate_reply, get_active_model, set_active_model
-from .database import add_memory_note, delete_memory_note, initialize, list_memory_notes
+from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task)
 
 app = FastAPI(title="JARVIS API", version="0.3.0")
 app.add_middleware(
@@ -141,6 +141,11 @@ async def delete_model(model_name: str) -> dict:
     except httpx.HTTPStatusError as exc:
         raise HTTPException(status_code=400, detail=f"Kunne ikke slette modellen (HTTP {exc.response.status_code}).") from exc
 
+class TaskCreateRequest(BaseModel):
+    task_type: str = Field(pattern="^save_memory_note$")
+    content: str = Field(min_length=1, max_length=2000)
+
+
 class MemoryNoteRequest(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
 
@@ -163,3 +168,43 @@ async def remove_memory(note_id: int) -> dict:
     if note_id < 1 or not delete_memory_note(note_id):
         raise HTTPException(status_code=404, detail="Fant ikke notatet.")
     return {"status": "deleted", "id": note_id}
+
+
+@app.get("/api/tasks")
+async def get_tasks() -> dict:
+    return {"tasks": list_tasks()}
+
+
+@app.post("/api/tasks")
+async def propose_task(request: TaskCreateRequest) -> dict:
+    content = request.content.strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="Oppgaveinnholdet kan ikke være tomt.")
+    task = create_task(
+        request.task_type,
+        "Lagre notat i JARVIS-hukommelsen",
+        json.dumps({"content": content}, ensure_ascii=False),
+    )
+    return {"task": task}
+
+
+@app.post("/api/tasks/{task_id}/approve")
+async def approve_proposed_task(task_id: int) -> dict:
+    try:
+        task = approve_task(task_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if task is None:
+        raise HTTPException(status_code=404, detail="Fant ikke oppgaven.")
+    return {"task": task}
+
+
+@app.post("/api/tasks/{task_id}/cancel")
+async def cancel_proposed_task(task_id: int) -> dict:
+    try:
+        task = cancel_task(task_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if task is None:
+        raise HTTPException(status_code=404, detail="Fant ikke oppgaven.")
+    return {"task": task}
