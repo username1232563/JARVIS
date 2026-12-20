@@ -8,13 +8,13 @@ JARVIS is a local-first Windows desktop AI assistant. It uses a React + Vite int
 - Export the current conversation as a local text file.
 - Model manager: list, download, activate and remove local Ollama models.
 - Local chat history in the current browser profile.
-- SQLite memory notes included in later chats when the memory skill is enabled.
+- Searchable SQLite memory with tags and pinned notes prioritized in later AI chats.
 - Approval queue for supported local actions.
 - Restricted text-file workspace; new files require approval.\n- Search within the JARVIS workspace without scanning the rest of the PC.
 - Built-in skill registry with enable/disable controls and an audit log.
-- Local Windows text-to-speech using the installed SAPI voice.
+- Local Windows text-to-speech with selectable installed SAPI voices.
 - Optional PC overview for CPU, RAM, disk and NVIDIA GPU metrics. Enable **PC-oversikt** in **Ferdigheter** before opening the panel. GPU metrics require `nvidia-smi`.
-- Allowlisted Windows app launcher for Notepad, Calculator, Paint and File Explorer. Enable **Appstarter** and approve each launch in **Oppgaver**.
+- Allowlisted Windows app launcher plus shortcuts to Desktop, Documents and Downloads. Enable **Appstarter** and approve every launch/open action in **Oppgaver**.
 
 ## Windows desktop app
 
@@ -68,7 +68,11 @@ On Windows, **Les opp** under an assistant reply uses the installed Windows SAPI
 
 - `GET /api/health` — backend and Ollama status.
 - `POST /api/chat/stream` — streamed chat.
-- `GET /api/models`, `POST /api/models/pull`, `POST /api/models/active` — local model management.
+- `GET /api/models`, `GET /api/models/runtime`, `POST /api/models/pull`, `POST /api/models/active` — local model management.
+- `GET /api/voice/voices`, `POST /api/voice/selection`, `POST /api/voice/speak` — local Windows voice output.
+- `GET /api/memory/search`, `POST /api/memory/{id}/metadata` — search, tag and pin memory notes.
+- `GET /api/extensions/catalog` — extension catalogue and implementation status.
+- `GET /api/folders` — allowlisted Windows folders; opening requires approval.
 - `GET/POST /api/memory`, `DELETE /api/memory/{id}` — local memory notes.
 - `GET /api/tasks`, `POST /api/tasks` — proposed actions and approval queue.
 - `GET /api/skills`, `POST /api/skills/{id}/enabled` — skill permissions.
