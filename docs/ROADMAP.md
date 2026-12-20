@@ -15,9 +15,11 @@ This roadmap is ordered by dependency and safety.
 - [x] Sandboxed text workspace: list/read text files and create new files only after approval
 - [ ] SQLite conversation store, searchable history and explicit memory controls
 - [x] Persist active model and app preferences across restarts
-- [ ] Expand Task Engine with a permission-scoped tool registry and audit log
+- [x] Expand Task Engine with a permission-scoped built-in skill registry and persistent enable/disable controls
+- [ ] Add a durable audit log for skill actions and permission changes
 - [ ] Automated backend and frontend tests in GitHub Actions
-- [ ] Structured tool registry with schemas, permission scopes and audit log
+- [x] Structured built-in skill registry with declared permission scopes
+- [ ] Audit log for skill actions and permission changes
 - [x] Safe file browser limited to a dedicated JARVIS workspace
 - [ ] Voice input/output with clear microphone and recording indicators
 - [ ] Browser automation in an isolated browser profile, with approval before submissions
