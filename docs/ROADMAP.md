@@ -13,13 +13,18 @@ This roadmap is ordered by dependency and safety.
 - [x] SQLite settings and user-managed memory notes
 - [x] Task Engine foundation: persistent task queue, approval/cancel lifecycle and allowlisted actions
 - [x] Sandboxed text workspace: list/read text files and create new files only after approval
+- [x] Token-streaming chat with visible time-to-first-token and total response timing
+- [x] Reuse Ollama HTTP connections and keep the selected model warm between requests
+- [x] Bound chat history and memory context to reduce prompt size
+- [x] Cache SQLite schema initialization and enable WAL for better concurrent local access
+- [ ] AI Task Planner: convert natural-language requests into structured proposals with a permission preview and explicit approval before execution
 - [ ] SQLite conversation store, searchable history and explicit memory controls
 - [x] Persist active model and app preferences across restarts
 - [x] Expand Task Engine with a permission-scoped built-in skill registry and persistent enable/disable controls
 - [x] Add a durable audit log for skill toggles and task completion/cancellation
-- [ ] Automated backend and frontend tests in GitHub Actions
+- [x] Automated backend and frontend tests in GitHub Actions
 - [x] Structured built-in skill registry with declared permission scopes
-- [ ] Audit log for skill actions and permission changes
+- [x] Audit log for skill actions and permission changes
 - [x] Safe file browser limited to a dedicated JARVIS workspace
 - [ ] Voice input/output with clear microphone and recording indicators
 - [ ] Browser automation in an isolated browser profile, with approval before submissions
