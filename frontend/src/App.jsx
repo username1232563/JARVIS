@@ -138,6 +138,7 @@ export default function App() {
     event.preventDefault();
     const query = fileSearchQuery.trim();
     if (!query) return;
+    setFileSearchResults([]);
     try {
       const response = await fetch(API + "/api/files/search?q=" + encodeURIComponent(query));
       const data = await response.json();
