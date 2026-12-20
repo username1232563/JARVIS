@@ -289,7 +289,7 @@ async def propose_task(request: TaskCreateRequest) -> dict:
 async def approve_proposed_task(task_id: int) -> dict:
     try:
         task = approve_task(task_id)
-    except (ValueError, FileExistsError) as exc:
+    except (ValueError, FileExistsError, FileNotFoundError, RuntimeError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if task is None:
         raise HTTPException(status_code=404, detail="Fant ikke oppgaven.")
