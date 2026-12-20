@@ -5,7 +5,7 @@ const API = "http://127.0.0.1:8000";
 function taskSummary(task) {
   try {
     const payload = JSON.parse(task.payload || "{}");
-    return payload.content || payload.filename || "";
+    return payload.content || payload.filename || payload.app_id || "";
   } catch {
     return "";
   }
@@ -45,6 +45,7 @@ export default function App() {
   const [tasks, setTasks] = useState([]);
   const [taskDraft, setTaskDraft] = useState("");
   const [taskStatus, setTaskStatus] = useState("");
+  const [approvedApps, setApprovedApps] = useState([]);
   const [showSkills, setShowSkills] = useState(false);
   const [skills, setSkills] = useState([]);
   const [skillStatus, setSkillStatus] = useState("");
@@ -155,6 +156,28 @@ export default function App() {
       setFileStatus("Filoppgaven er opprettet. Godkjenn den under Oppgaver for å opprette filen.");
       loadTasks();
     } catch (error) { setFileStatus(error.message); }
+  }
+
+  async function loadApprovedApps() {
+    try {
+      const response = await fetch(API + "/api/apps");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke hente programmer");
+      setApprovedApps(data.apps || []);
+    } catch (error) { setTaskStatus(error.message); }
+  }
+
+  async function requestAppLaunch(app) {
+    try {
+      const response = await fetch(API + "/api/tasks", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task_type: "launch_app", app_id: app.id })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke opprette oppgave");
+      setTasks((items) => [data.task, ...items]);
+      setTaskStatus(app.name + " venter på godkjenning. Programmet åpnes ikke før du godkjenner.");
+    } catch (error) { setTaskStatus(error.message); }
   }
 
   async function loadTasks() {
@@ -339,7 +362,7 @@ export default function App() {
         <button className="nav-item" onClick={() => { setShowSystem(!showSystem); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); loadSystemStatus(); }}>▥ <span>PC-status</span></button>
         <button className="nav-item" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); }}>◈ <span>AI-modeller</span></button>
         <button className="nav-item" onClick={() => { setShowMemory(!showMemory); setShowModels(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); loadMemory(); }}>✧ <span>Hukommelse</span></button>
-        <button className="nav-item" onClick={() => { setShowTasks(!showTasks); setShowModels(false); setShowMemory(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); loadTasks(); }}>✓ <span>Oppgaver</span></button>
+        <button className="nav-item" onClick={() => { setShowTasks(!showTasks); setShowModels(false); setShowMemory(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); loadTasks(); loadApprovedApps(); }}>✓ <span>Oppgaver</span></button>
         <button className="nav-item" onClick={() => { setShowSkills(!showSkills); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowFiles(false); setShowSystem(false); loadSkills(); }}>⌘ <span>Ferdigheter</span></button>
         <button className="nav-item" onClick={() => { setShowFiles(!showFiles); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowSystem(false); setSelectedFile(null); loadFiles(); }}>▤ <span>Filer</span></button>
         <button className="nav-item" disabled>⚙ <span>Automatisering · kommer</span></button>
@@ -382,7 +405,9 @@ export default function App() {
         </section>}
         {showTasks && <section className="models-card">
           <div className="section-heading"><div><span className="eyebrow">TASK ENGINE · GODKJENNING</span><h2>JARVIS-oppgaver</h2></div><button className="secondary-button" onClick={loadTasks}>Oppdater</button></div>
-          <p className="muted">Oppgaver blir ikke utført før du trykker Godkjenn. Foreløpig kan JARVIS lagre et notat i sin lokale hukommelse.</p>
+          <p className="muted">Alle handlinger venter på godkjenning. Appstarter åpner bare programmer fra en fast, begrenset liste.</p>
+          <div className="section-heading"><div><span className="eyebrow">GODKJENTE WINDOWS-APPER</span><h2>Åpne et program</h2></div><button className="secondary-button" onClick={loadApprovedApps}>Oppdater</button></div>
+          <div className="model-list">{approvedApps.map((app) => <div className="model-row" key={app.id}><div><strong>{app.name}</strong><small>{app.available ? "Tilgjengelig på denne PC-en" : "Ikke funnet på denne PC-en"}</small></div><button className="selected-button" disabled={!app.available} onClick={() => requestAppLaunch(app)}>Be om å åpne</button></div>)}{approvedApps.length === 0 && <p className="muted">Aktiver Appstarter under Ferdigheter og trykk Oppdater.</p>}</div>
           <form className="model-form" onSubmit={createTask}><input value={taskDraft} onChange={(e) => setTaskDraft(e.target.value)} placeholder="Hva skal JARVIS lagre i hukommelsen?" aria-label="Oppgaveinnhold" /><button type="submit" disabled={!taskDraft.trim()}>Opprett oppgave</button></form>
           {taskStatus && <p className="model-status">{taskStatus}</p>}
           <div className="model-list">{tasks.map((task) => <div className="model-row" key={task.id}><div><strong>{task.title}</strong><small>{taskSummary(task)} · {task.status === "awaiting_approval" ? "Venter på godkjenning" : task.status === "completed" ? "Fullført" : task.status === "failed" ? "Feilet" : "Avbrutt"}</small></div>{task.status === "awaiting_approval" && <div className="model-actions"><button className="selected-button" onClick={() => updateTask(task.id, "approve")}>Godkjenn</button><button className="delete-button" onClick={() => updateTask(task.id, "cancel")}>Avbryt</button></div>}</div>)}{tasks.length === 0 && <p className="muted">Ingen oppgaver ennå.</p>}</div>
