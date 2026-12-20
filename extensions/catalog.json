@@ -22,9 +22,9 @@
       "id": "pc-status",
       "name": "PC-oversikt",
       "category": "system",
-      "description": "Vis CPU, RAM, disk og GPU-status.",
+      "description": "Vis CPU, RAM, disk og tilgjengelig NVIDIA GPU-status lokalt i JARVIS.",
       "version": "0.1.0",
-      "status": "planned",
+      "status": "implemented",
       "enabled_by_default": false,
       "permissions": [
         "read.system"
