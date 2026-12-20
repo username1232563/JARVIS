@@ -18,6 +18,7 @@ Katalogoppføring betyr ikke automatisk at funksjonen virker. Bruk `planned` for
 - `speech-output`: lokal Windows SAPI-tekst-til-tale.
 - `pc-status`: les CPU-, RAM- og diskbruk, og NVIDIA GPU-status når `nvidia-smi` finnes. Ferdigheten er av som standard og må aktiveres i JARVIS.
 - `app-launcher`: åpner Notisblokk, Kalkulator, Paint og Filutforsker via en fast liste. Ferdigheten er av som standard, og hver oppstart må godkjennes i Oppgaver.
+- `file-search`: søk i JARVIS sitt eget begrensede tekstfil-arbeidsområde. Søket går ikke gjennom resten av PC-en.
 
 ## Sikkerhetsmodell
 
