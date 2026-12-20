@@ -3,8 +3,11 @@
 import os
 import httpx
 
+from .database import get_setting, set_setting
+
 OLLAMA_URL = os.getenv("JARVIS_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
-_ACTIVE_MODEL = os.getenv("JARVIS_OLLAMA_MODEL", "gpt-oss:20b")
+_DEFAULT_MODEL = os.getenv("JARVIS_OLLAMA_MODEL", "gpt-oss:20b")
+_ACTIVE_MODEL = get_setting("active_model", _DEFAULT_MODEL)
 SYSTEM_PROMPT = """Du er JARVIS, en hjelpsom personlig AI-assistent.
 Svar tydelig og naturlig på norsk eller språket brukeren skriver.
 Vær ærlig om hva du kan og ikke kan gjøre. Ikke påstå at du har utført handlinger
@@ -20,6 +23,7 @@ def get_active_model() -> str:
 def set_active_model(name: str) -> None:
     global _ACTIVE_MODEL
     _ACTIVE_MODEL = name
+    set_setting("active_model", name)
 
 
 async def generate_reply(message: str, history: list[dict] | None = None) -> str:
