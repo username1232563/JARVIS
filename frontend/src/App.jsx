@@ -336,8 +336,8 @@ export default function App() {
         <div className="brand"><span className="brand-mark">J</span><div><strong>JARVIS</strong><small>PERSONAL AI</small></div></div>
         <div className="nav-label">ARBEIDSOMRÅDE</div>
         <button className="nav-item active">⌂ <span>Oversikt</span></button>
-        <button className="nav-item" onClick={() => { setShowSystem(!showSystem); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); loadSystemStatus(); }}>▥ <span>PC-status</span></button>
-        <button className="nav-item" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); }}>◈ <span>AI-modeller</span></button>
+        <button className="nav-item" onClick={() => { setShowSystem(!showSystem); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); loadSystemStatus(); }}>▥ <span>PC-status</span></button>
+        <button className="nav-item" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); }}>◈ <span>AI-modeller</span></button>
         <button className="nav-item" onClick={() => { setShowMemory(!showMemory); setShowModels(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); loadMemory(); }}>✧ <span>Hukommelse</span></button>
         <button className="nav-item" onClick={() => { setShowTasks(!showTasks); setShowModels(false); setShowMemory(false); setShowSkills(false); setShowFiles(false); setShowSystem(false); loadTasks(); }}>✓ <span>Oppgaver</span></button>
         <button className="nav-item" onClick={() => { setShowSkills(!showSkills); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowFiles(false); setShowSystem(false); loadSkills(); }}>⌘ <span>Ferdigheter</span></button>
