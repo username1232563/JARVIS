@@ -5,7 +5,7 @@ const API = "http://127.0.0.1:8000";
 function taskSummary(task) {
   try {
     const payload = JSON.parse(task.payload || "{}");
-    return payload.content || payload.filename || payload.app_id || "";
+    return payload.content || payload.filename || payload.app_name || payload.app_id || "";
   } catch {
     return "";
   }
@@ -107,6 +107,7 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Kunne ikke endre ferdighet");
       setSkills((items) => items.map((item) => item.id === skill.id ? data.skill : item));
+      if (skill.id === "app_launcher" && data.skill.enabled) loadApprovedApps();
       setSkillStatus(data.skill.name + (data.skill.enabled ? " er aktivert." : " er deaktivert."));
       loadAudit();
     } catch (error) { setSkillStatus(error.message); }
