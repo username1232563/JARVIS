@@ -539,19 +539,6 @@
       "requires_approval": true
     },
     {
-      "id": "call-notes",
-      "name": "Samtalenotater",
-      "category": "communication",
-      "description": "Lag notater fra brukerens egne samtalereferater.",
-      "version": "0.1.0",
-      "status": "planned",
-      "enabled_by_default": false,
-      "permissions": [
-        "calls.notes"
-      ],
-      "requires_approval": false
-    },
-    {
       "id": "translation",
       "name": "Oversetter",
       "category": "intelligence",
