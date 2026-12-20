@@ -4,6 +4,8 @@ import os
 import sqlite3
 from pathlib import Path
 
+from .workspace import create_text_file
+
 def database_path() -> Path:
     base = Path(os.getenv("LOCALAPPDATA", Path.home())) / "JARVIS"
     base.mkdir(parents=True, exist_ok=True)
@@ -108,16 +110,21 @@ def approve_task(task_id: int) -> dict | None:
             return None
         if row["status"] != "awaiting_approval":
             raise ValueError("Oppgaven venter ikke på godkjenning.")
-        if row["task_type"] != "save_memory_note":
-            raise ValueError("Denne oppgavetypen støttes ikke.")
         payload = json.loads(row["payload"])
-        content = payload.get("content")
-        if not isinstance(content, str) or not content.strip():
-            raise ValueError("Oppgaven mangler gyldig innhold.")
-        db.execute("INSERT INTO memory_notes(content) VALUES(?)", (content.strip(),))
+        if row["task_type"] == "save_memory_note":
+            content = payload.get("content")
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError("Oppgaven mangler gyldig innhold.")
+            db.execute("INSERT INTO memory_notes(content) VALUES(?)", (content.strip(),))
+            result = "Notatet ble lagret i JARVIS-hukommelsen."
+        elif row["task_type"] == "create_workspace_file":
+            file_info = create_text_file(payload.get("filename"), payload.get("content"))
+            result = f"Opprettet {file_info['name']} i JARVIS-arbeidsområdet."
+        else:
+            raise ValueError("Denne oppgavetypen støttes ikke.")
         db.execute(
             "UPDATE tasks SET status = 'completed', result = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-            ("Notatet ble lagret i JARVIS-hukommelsen.", task_id),
+            (result, task_id),
         )
         updated = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
         return dict(updated)
