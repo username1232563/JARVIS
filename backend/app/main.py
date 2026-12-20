@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .ollama_client import OLLAMA_URL, generate_reply, get_active_model, set_active_model
+from .database import add_memory_note, delete_memory_note, initialize, list_memory_notes
 
 app = FastAPI(title="JARVIS API", version="0.3.0")
 app.add_middleware(
@@ -20,6 +21,8 @@ app.add_middleware(
     allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Content-Type"],
 )
+
+initialize()
 
 MODEL_PATTERN = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$")
 
@@ -137,3 +140,26 @@ async def delete_model(model_name: str) -> dict:
         raise HTTPException(status_code=503, detail="Ollama kjører ikke.") from exc
     except httpx.HTTPStatusError as exc:
         raise HTTPException(status_code=400, detail=f"Kunne ikke slette modellen (HTTP {exc.response.status_code}).") from exc
+
+class MemoryNoteRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=2000)
+
+
+@app.get("/api/memory")
+async def get_memory() -> dict:
+    return {"notes": list_memory_notes()}
+
+
+@app.post("/api/memory")
+async def create_memory(request: MemoryNoteRequest) -> dict:
+    content = request.content.strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="Notatet kan ikke være tomt.")
+    return {"note": add_memory_note(content)}
+
+
+@app.delete("/api/memory/{note_id}")
+async def remove_memory(note_id: int) -> dict:
+    if note_id < 1 or not delete_memory_note(note_id):
+        raise HTTPException(status_code=404, detail="Fant ikke notatet.")
+    return {"status": "deleted", "id": note_id}
