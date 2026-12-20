@@ -181,6 +181,7 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Kunne ikke hente programmer");
       setApprovedApps(data.apps || []);
+      setTaskStatus("");
     } catch (error) { setTaskStatus(error.message); }
   }
 
