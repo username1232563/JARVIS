@@ -4,7 +4,7 @@ const API = "http://127.0.0.1:8000";
 
 export default function App() {
   const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState([{ role: "assistant", content: "Hei! Jeg er JARVIS. Hva skal vi jobbe med?" }]);
+  const [messages, setMessages] = useState(() => {\n    try { return JSON.parse(localStorage.getItem("jarvis-chat-history")) || [{ role: "assistant", content: "Hei! Jeg er JARVIS. Hva skal vi jobbe med?" }]; }\n    catch { return [{ role: "assistant", content: "Hei! Jeg er JARVIS. Hva skal vi jobbe med?" }]; }\n  });
   const [status, setStatus] = useState("Sjekker Ollama…");
   const [busy, setBusy] = useState(false);
   const [models, setModels] = useState([]);
@@ -26,7 +26,7 @@ export default function App() {
     } catch { setStatus("Ollama er ikke tilgjengelig"); setModels([]); }
   }
 
-  useEffect(() => { refreshModels(); }, []);
+  useEffect(() => { refreshModels(); }, []);\n  useEffect(() => { localStorage.setItem("jarvis-chat-history", JSON.stringify(messages.slice(-100))); }, [messages]);\n\n  function clearChat() {\n    setMessages([{ role: "assistant", content: "Samtalen er nullstilt. Hva skal vi gjøre nå?" }]);\n  }
 
   async function chooseModel(name) {
     try {
@@ -117,10 +117,10 @@ export default function App() {
         </section>}
         <section className="welcome-card"><div><span className="eyebrow">JARVIS CORE · VERSJON 0.3</span><h2>Hva skal vi få gjort?</h2><p>Din lokale AI-assistent. Bygges ut med modeller, hukommelse og verktøy.</p></div><div className="orb"><span /></div></section>
         <section className="chat-card">
-          <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><button className="model-tag model-button" onClick={() => setShowModels(!showModels)}>{activeModel}</button></div>
+          <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><div className="chat-actions"><button className="secondary-button" onClick={clearChat}>Ny samtale</button><button className="model-tag model-button" onClick={() => setShowModels(!showModels)}>{activeModel}</button></div></div>
           <div className="messages" aria-live="polite">{messages.map((item, index) => <div className={`message ${item.role}`} key={index}><span className="message-label">{item.role === "user" ? "DEG" : "JARVIS"}</span><p>{item.content}</p></div>)}{busy && <div className="message assistant"><span className="message-label">JARVIS</span><p className="thinking">Tenker…</p></div>}</div>
           <form className="composer" onSubmit={sendMessage}><input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Skriv en melding til JARVIS…" aria-label="Melding til JARVIS" /><button type="submit" disabled={busy || !message.trim()}>{busy ? "…" : "Send"}</button></form>
-          <p className="privacy-note">JARVIS bruker Ollama lokalt. Handlinger på PC-en krever egne tillatelser.</p>
+          <p className="privacy-note">Samtalehistorikken lagres lokalt i nettleseren. JARVIS bruker Ollama lokalt.</p>
         </section>
       </section>
     </main>
