@@ -61,7 +61,7 @@ def _build_messages(message: str, history: list[dict] | None = None) -> list[dic
         # Keep recent context useful without sending an unbounded transcript.
         safe_history = []
         remaining_chars = 16000
-        for item in reversed(history[-24:]):
+        for item in reversed(history[-12:]):
             if not isinstance(item, dict) or item.get("role") not in ("user", "assistant"):
                 continue
             content = item.get("content")
