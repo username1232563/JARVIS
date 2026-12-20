@@ -5,7 +5,8 @@ import sqlite3
 import threading
 from pathlib import Path
 
-from .workspace import create_text_file\nfrom .app_launcher import launch_approved_app
+from .workspace import create_text_file
+from .app_launcher import launch_approved_app
 from .skills import list_skill_definitions
 
 _INITIALIZE_LOCK = threading.Lock()
