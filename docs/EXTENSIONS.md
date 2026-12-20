@@ -4,7 +4,7 @@ Katalogen i `extensions/catalog.json` inneholder 50 planlagte utvidelser fordelt
 
 ## Status
 
-Katalogoppføring betyr **planlagt**, ikke at funksjonen allerede virker. En extension kan først merkes `available` når den har:
+Katalogoppføring betyr ikke automatisk at funksjonen virker. Bruk `planned` for uferdig arbeid og `implemented` først når funksjonen har:
 
 1. En konkret backend-handler i prosjektet.
 2. Et definert og minst mulig tillatelsessett.
@@ -12,6 +12,11 @@ Katalogoppføring betyr **planlagt**, ikke at funksjonen allerede virker. En ext
 4. Automatiske tester.
 5. Synlig aktivering/deaktivering i JARVIS.
 6. Godkjenningssteg for eksterne eller irreversible handlinger.
+
+## Implementerte funksjoner
+
+- `speech-output`: lokal Windows SAPI-tekst-til-tale.
+- `pc-status`: les CPU-, RAM- og diskbruk, og NVIDIA GPU-status når `nvidia-smi` finnes. Ferdigheten er av som standard og må aktiveres i JARVIS.
 
 ## Sikkerhetsmodell
 
