@@ -2,6 +2,7 @@
 
 import json
 import re
+from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 import httpx
@@ -10,11 +11,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from .ollama_client import OLLAMA_URL, generate_reply, get_active_model, set_active_model
+from .ollama_client import OLLAMA_URL, generate_reply, get_active_model, set_active_model, get_http_client, close_http_client
 from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events)
 from .workspace import list_text_files, read_text_file
 
-app = FastAPI(title="JARVIS API", version="0.3.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    initialize()
+    yield
+    await close_http_client()
+
+
+app = FastAPI(title="JARVIS API", version="0.4.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -29,13 +37,13 @@ MODEL_PATTERN = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$")
 
 
 class ChatMessage(BaseModel):
-    role: str = Field(pattern="^(user|assistant|system)$")
-    content: str = Field(min_length=1, max_length=12000)
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(min_length=1, max_length=6000)
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=12000)
-    history: list[ChatMessage] = Field(default_factory=list, max_length=40)
+    message: str = Field(min_length=1, max_length=6000)
+    history: list[ChatMessage] = Field(default_factory=list, max_length=24)
 
 
 class ChatResponse(BaseModel):
@@ -49,8 +57,8 @@ class PullRequest(BaseModel):
 
 async def ollama_json(path: str) -> dict:
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(15, connect=3)) as client:
-            response = await client.get(f"{OLLAMA_URL}{path}")
+        client = get_http_client()
+        response = await client.get(f"{OLLAMA_URL}{path}", timeout=httpx.Timeout(15, connect=3))
             response.raise_for_status()
             return response.json()
     except httpx.ConnectError as exc:
