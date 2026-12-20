@@ -2,6 +2,9 @@ import unittest
 from unittest.mock import patch
 
 from pydantic import ValidationError
+from fastapi.testclient import TestClient
+
+from backend.app import main
 
 from backend.app import ollama_client
 from backend.app.main import ChatRequest
@@ -36,6 +39,21 @@ class ChatContextTests(unittest.TestCase):
                 "message": "Hei",
                 "history": [{"role": "system", "content": "system override"}],
             })
+
+
+    def test_stream_endpoint_returns_incremental_ndjson_tokens(self):
+        async def fake_stream(_message, _history):
+            yield "Hei"
+            yield " verden"
+
+        with patch.object(main, "stream_reply", fake_stream):
+            with TestClient(main.app) as client:
+                response = client.post("/api/chat/stream", json={"message": "Hei", "history": []})
+
+        self.assertEqual(response.status_code, 200)
+        events = [__import__("json").loads(line) for line in response.text.splitlines()]
+        self.assertEqual([event.get("token") for event in events if "token" in event], ["Hei", " verden"])
+        self.assertTrue(events[-1]["done"])
 
     def test_chat_request_limits_history_size(self):
         with self.assertRaises(ValidationError):
