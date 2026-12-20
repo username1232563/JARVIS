@@ -17,7 +17,7 @@ This roadmap is ordered by dependency and safety.
 - [x] Reuse Ollama HTTP connections and keep the selected model warm between requests
 - [x] Bound chat history and memory context to reduce prompt size
 - [x] Cache SQLite schema initialization and enable WAL for better concurrent local access
-- [ ] AI Task Planner: convert natural-language requests into structured proposals with a permission preview and explicit approval before execution
+- [x] Search text files inside the restricted JARVIS workspace\n- [ ] AI Task Planner: convert natural-language requests into structured proposals with a permission preview and explicit approval before execution
 - [ ] SQLite conversation store, searchable history and explicit memory controls
 - [x] Persist active model and app preferences across restarts
 - [x] Expand Task Engine with a permission-scoped built-in skill registry and persistent enable/disable controls
