@@ -20,6 +20,7 @@ JARVIS is a local-first Windows desktop AI assistant. It uses a React + Vite int
 - Permission Manager with deny-by-default access grants, approval-gated virtual mouse/keyboard actions and an emergency PC-control stop switch. See [PC control documentation](docs/PC-CONTROL.md).
 - Local AI agent planner, screen capture and optional vision-model analysis, approval-gated browser actions, recurring task schedules and local social-post drafts. See [autonomy documentation](docs/AUTONOMY.md).
 - JARVIS AI Core with provider routing for Ollama, Claude API and ChatGPT Codex CLI. Claude keys are stored in the Windows Credential Manager. See [AI Core documentation](docs/AI-CORE.md).
+- JARVIS local model builder: create and activate a dedicated `jarvis-assistant:latest` Ollama model from an installed base model, with JARVIS task-planning behavior and safety rules. See [the JARVIS model pack](models/jarvis/README.md).
 
 ## Windows desktop app
 
