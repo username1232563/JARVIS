@@ -15,7 +15,7 @@ from .ollama_client import OLLAMA_URL, generate_reply, stream_reply, get_active_
 from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events, get_setting)
 from .workspace import list_text_files, read_text_file, search_text_files
 from .voice import voice_status, speak_text, list_voices, set_voice
-from . import voicestudio, pc_control, agent_engine, scheduler, social_drafts
+from . import voicestudio, pc_control, agent_engine, scheduler, social_drafts, ai_core
 from .permissions import list_permissions, set_grant, is_granted
 from .speech_to_text import speech_status, transcribe_audio_file
 from .voice_commands import parse_local_action
@@ -72,6 +72,8 @@ class ChatMessage(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=6000)
     history: list[ChatMessage] = Field(default_factory=list, max_length=24)
+    provider: str | None = Field(default=None, pattern="^(ollama|claude|codex)$")
+    model: str | None = Field(default=None, max_length=120)
 
 
 class ChatResponse(BaseModel):
@@ -81,6 +83,14 @@ class ChatResponse(BaseModel):
 
 class PullRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
+
+
+class AIProviderSelectionRequest(BaseModel):
+    provider: str = Field(pattern="^(ollama|claude|codex)$")
+
+
+class ClaudeCredentialRequest(BaseModel):
+    api_key: str = Field(min_length=10, max_length=500)
 
 
 async def ollama_json(path: str) -> dict:
@@ -269,6 +279,38 @@ async def system_status() -> dict:
     return await asyncio.to_thread(get_system_status)
 
 
+@app.get("/api/ai/providers")
+async def get_ai_providers() -> dict:
+    return await ai_core.provider_status()
+
+
+@app.post("/api/ai/providers/select")
+async def choose_ai_provider(request: AIProviderSelectionRequest) -> dict:
+    try:
+        provider = ai_core.select_provider(request.provider)
+        return {"selected":provider}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.put("/api/ai/providers/claude-key")
+async def save_claude_credential(request: ClaudeCredentialRequest) -> dict:
+    try:
+        await asyncio.to_thread(ai_core.save_claude_key, request.api_key)
+        return {"saved":True,"message":"Claude-nøkkelen er lagret i Windows Credential Manager."}
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.delete("/api/ai/providers/claude-key")
+async def delete_claude_credential() -> dict:
+    try:
+        await asyncio.to_thread(ai_core._vault().delete_password, ai_core.SERVICE_NAME, "claude_api_key")
+        return {"deleted":True}
+    except Exception:
+        raise HTTPException(status_code=404, detail="Fant ingen lagret Claude-nøkkel.")
+
+
 @app.get("/api/health")
 async def health() -> dict:
     try:
@@ -284,8 +326,9 @@ async def chat(request: ChatRequest) -> ChatResponse:
         raise HTTPException(status_code=400, detail="Meldingen kan ikke være tom.")
     try:
         history = [{"role": item.role, "content": item.content} for item in request.history]
-        reply = await generate_reply(request.message.strip(), history)
-        return ChatResponse(reply=reply, model=get_active_model())
+        provider = request.provider or ai_core.selected_provider()
+        reply = await ai_core.generate_reply(request.message.strip(), history, provider, request.model)
+        return ChatResponse(reply=reply, model=provider + (":" + request.model if request.model else ""))
     except httpx.ConnectError as exc:
         raise HTTPException(status_code=503, detail=f"Kan ikke koble til Ollama på {OLLAMA_URL}.") from exc
     except httpx.HTTPStatusError as exc:
@@ -322,7 +365,7 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
             yield json.dumps({"done": True}) + "\n"
             return
         try:
-            async for token in stream_reply(request.message.strip(), history):
+            async for token in ai_core.stream_reply(request.message.strip(), history, request.provider, request.model):
                 yield json.dumps({"token": token}, ensure_ascii=False) + "\n"
             yield json.dumps({"done": True}) + "\n"
         except httpx.ConnectError:
