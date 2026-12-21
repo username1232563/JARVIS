@@ -12,6 +12,7 @@ on:
       - "desktop/**"
       - "backend/**"
       - "frontend/**"
+      - "models/**"
       - "requirements.txt"
       - "package.json"
       - ".github/workflows/windows-desktop.yml"
