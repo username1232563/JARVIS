@@ -7,10 +7,10 @@ from .database import get_setting, set_setting, connect
 
 PERMISSIONS = [
     {"id":"pc_control","name":"Mus og tastatur","description":"La JARVIS be om å klikke, skrive og bruke godkjente hurtigtaster.","risk":"high"},
-    {"id":"screen_read","name":"Skjermlesing","description":"La JARVIS lese skjerminnhold når skjermforståelse er implementert.","risk":"high"},
-    {"id":"browser_control","name":"Nettleser","description":"La JARVIS styre nettleseren gjennom godkjente nettleserhandlinger.","risk":"high"},
+    {"id":"screen_read","name":"Skjermlesing","description":"La JARVIS hente skjermbilder og analysere dem med en lokal visjonsmodell.","risk":"high"},
+    {"id":"browser_control","name":"Nettleser","description":"La JARVIS åpne vanlige nettsider gjennom godkjente oppgaver.","risk":"high"},
     {"id":"files_access","name":"Filer og mapper","description":"Utvidet filtilgang utenfor JARVIS sitt eget arbeidsområde.","risk":"high"},
-    {"id":"social_publish","name":"Sosiale medier","description":"Klargjøre publisering via offisielle integrasjoner. Hver publisering krever egen godkjenning.","risk":"high"},
+    {"id":"social_publish","name":"Sosiale medier","description":"Reservert for fremtidig offisiell publisering. TikTok-opplasting er ikke koblet til ennå.","risk":"high"},
 ]
 
 def is_granted(permission_id: str) -> bool:
