@@ -6,12 +6,14 @@ JARVIS is a local-first Windows desktop AI assistant. It uses a React + Vite int
 
 - Streamed chat with Ollama, bounded context and a stop-generation control.
 - Export the current conversation as a local text file.
+- Command Center with live Ollama state, loaded models, approval queue, extension status and PC metrics when enabled.
 - Model manager: list, download, activate and remove local Ollama models.
 - Local chat history in the current browser profile.
 - Searchable SQLite memory with tags and pinned notes prioritized in later AI chats.
 - Approval queue for supported local actions.
 - Restricted text-file workspace; new files require approval.\n- Search within the JARVIS workspace without scanning the rest of the PC.
-- Built-in skill registry with enable/disable controls and an audit log.
+- Built-in skill registry with enable/disable controls, searchable extension catalogue, status filters and an audit log.
+- Keyboard shortcuts: `Ctrl+K` focuses chat; `Esc` stops an active response.
 - Local Windows text-to-speech with selectable installed SAPI voices.
 - Optional PC overview for CPU, RAM, disk and NVIDIA GPU metrics. Enable **PC-oversikt** in **Ferdigheter** before opening the panel. GPU metrics require `nvidia-smi`.
 - Allowlisted Windows app launcher plus shortcuts to Desktop, Documents and Downloads. Enable **Appstarter** and approve every launch/open action in **Oppgaver**.
@@ -87,4 +89,4 @@ JARVIS does not execute arbitrary model-generated shell commands. File access is
 
 ## Extension roadmap
 
-The 50-entry catalogue is in [extensions/catalog.json](extensions/catalog.json). A catalogue entry is not automatically a working feature: it is marked implemented only when a real handler, tests and permission checks exist. See [EXTENSIONS](docs/EXTENSIONS.md), [DESKTOP BUILD](docs/DESKTOP-BUILD.md) and [ROADMAP](docs/ROADMAP.md).
+The 50-entry catalogue is in [extensions/catalog.json](extensions/catalog.json). The Command Center summarizes implemented modules and active skills. Search and filter the catalogue in **Ferdigheter**. A catalogue entry is not automatically a working feature: it is marked implemented only when a real handler, tests and permission checks exist. See [EXTENSIONS](docs/EXTENSIONS.md), [DESKTOP BUILD](docs/DESKTOP-BUILD.md) and [ROADMAP](docs/ROADMAP.md).
