@@ -6,7 +6,7 @@ and every suggested action is persisted in the approval queue.
 import json
 from urllib.parse import urlparse
 
-from .ollama_client import OLLAMA_URL, get_active_model, get_http_client
+from . import ai_core
 from .database import create_task, is_skill_enabled
 from .permissions import is_granted
 from .pc_control import ALLOWED_HOTKEYS
@@ -71,15 +71,7 @@ def _validate(step: dict) -> tuple[str, str, dict]:
 async def create_plan(goal: str) -> dict:
     if not goal.strip() or len(goal) > 2000:
         raise ValueError("Oppgaven må være mellom 1 og 2000 tegn.")
-    response = await get_http_client().post(
-        f"{OLLAMA_URL}/api/chat",
-        json={"model": get_active_model(), "stream": False, "format": "json",
-              "messages": [{"role":"system","content":SYSTEM},{"role":"user","content":goal.strip()}],
-              "keep_alive":"10m"},
-        timeout=180,
-    )
-    response.raise_for_status()
-    raw = response.json().get("message", {}).get("content", "")
+    raw = await ai_core.generate_planning_reply(SYSTEM, goal.strip())
     try:
         parsed = json.loads(raw)
     except (TypeError, json.JSONDecodeError) as exc:
