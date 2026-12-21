@@ -27,3 +27,16 @@ Voice cloning is only available for a voice the user owns or has explicit permis
 3. VoiceStudio adapter using its documented local interface, after validating the API and model licences.
 4. Consent-gated voice profile manager.
 5. Wake-word mode as opt-in only, with a visible microphone indicator and instant mute.
+
+
+## Local microphone input (implemented)
+
+JARVIS records only after the user presses the microphone button. The audio is sent to the local loopback API, transcribed with faster-whisper on the PC (CPU INT8), and the temporary recording is deleted after transcription. No audio is sent to a cloud speech service.
+
+The first transcription downloads the multilingual `base` model from Hugging Face into `%LOCALAPPDATA%\\JARVIS\\models`. This is an additional download of roughly 145 MB; after it is cached, transcription can run offline. The model detects the spoken language automatically, including Norwegian and English. The current recording limit is 45 seconds and the backend upload limit is 15 MB.
+
+The user must grant microphone permission through the operating system / app. Transcribed text is inserted into the chat input and is not sent until the user presses Send.
+
+## Voice-controlled PC actions
+
+Only exact open/start requests for the built-in allowlist are recognized (Calculator, Notepad, Paint, File Explorer, Desktop, Documents, Downloads). JARVIS creates an approval task; it does not launch anything until the user approves it in Tasks. Unknown commands are treated as normal chat. No shell commands, arbitrary paths, file deletion, or generated code are executed from speech.
