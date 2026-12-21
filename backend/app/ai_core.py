@@ -194,6 +194,7 @@ async def create_jarvis_model(base_model: str | None = None) -> dict:
         timeout=httpx.Timeout(900.0, connect=5.0),
     )
     response.raise_for_status()
+    set_setting("jarvis_base_model", base)
     set_active_model(JARVIS_MODEL_NAME)
     return {"name": JARVIS_MODEL_NAME, "base_model": base, "status": "created", "active": True}
 
@@ -203,7 +204,7 @@ async def jarvis_model_status() -> dict:
     response.raise_for_status()
     models = [item.get("name", "") for item in response.json().get("models", [])]
     installed = any(name == JARVIS_MODEL_NAME or name.startswith("jarvis-assistant:") for name in models)
-    return {"name": JARVIS_MODEL_NAME, "installed": installed, "active": get_active_model() == JARVIS_MODEL_NAME, "base_model": get_active_model() if installed else None}
+    return {"name": JARVIS_MODEL_NAME, "installed": installed, "active": get_active_model() == JARVIS_MODEL_NAME, "base_model": get_setting("jarvis_base_model", "") if installed else None}
 
 
 async def generate_reply(message: str, history: list[dict] | None = None, provider: str | None = None, model: str | None = None) -> str:
