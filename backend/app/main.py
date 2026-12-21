@@ -15,7 +15,8 @@ from .ollama_client import OLLAMA_URL, generate_reply, stream_reply, get_active_
 from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events, get_setting)
 from .workspace import list_text_files, read_text_file, search_text_files
 from .voice import voice_status, speak_text, list_voices, set_voice
-from . import voicestudio
+from . import voicestudio, pc_control
+from .permissions import list_permissions, set_grant, is_granted
 from .speech_to_text import speech_status, transcribe_audio_file
 from .voice_commands import parse_local_action
 from .system_status import get_system_status
@@ -89,6 +90,18 @@ class VoiceSelectionRequest(BaseModel):
 class MemoryMetadataRequest(BaseModel):
     tags: list[str] = Field(default_factory=list, max_length=10)
     pinned: bool = False
+
+
+class PermissionRequest(BaseModel):
+    enabled: bool
+
+
+class PCActionRequest(BaseModel):
+    kind: str = Field(pattern="^(click|type|hotkey)$")
+    x: int | None = Field(default=None, ge=0, le=20000)
+    y: int | None = Field(default=None, ge=0, le=20000)
+    text: str = Field(default="", max_length=500)
+    keys: list[str] = Field(default_factory=list, max_length=3)
 
 
 class VoiceStudioSettingsRequest(BaseModel):
@@ -351,7 +364,7 @@ async def delete_model(model_name: str) -> dict:
         raise HTTPException(status_code=400, detail=f"Kunne ikke slette modellen (HTTP {exc.response.status_code}).") from exc
 
 class TaskCreateRequest(BaseModel):
-    task_type: str = Field(pattern="^(save_memory_note|create_workspace_file|launch_app|open_folder)$")
+    task_type: str = Field(pattern="^(save_memory_note|create_workspace_file|launch_app|open_folder|pc_click|pc_type|pc_hotkey)$")
     content: str = Field(default="", max_length=100000)
     filename: str | None = Field(default=None, max_length=84)
     app_id: str | None = Field(default=None, max_length=32)
@@ -439,6 +452,64 @@ async def get_approved_apps() -> dict:
     if not is_skill_enabled("app_launcher"):
         raise HTTPException(status_code=403, detail="Ferdigheten Appstarter er deaktivert.")
     return {"apps": await asyncio.to_thread(list_approved_apps)}
+
+
+@app.get("/api/permissions")
+async def get_permissions() -> dict:
+    return {"permissions": list_permissions()}
+
+
+@app.post("/api/permissions/{permission_id}")
+async def update_permission(permission_id: str, request: PermissionRequest) -> dict:
+    try:
+        permission = set_grant(permission_id, request.enabled)
+        return {"permission": permission}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/pc-control/status")
+async def get_pc_control_status() -> dict:
+    return await asyncio.to_thread(pc_control.status)
+
+
+@app.post("/api/pc-control/stop")
+async def stop_pc_control() -> dict:
+    return await asyncio.to_thread(pc_control.stop)
+
+
+@app.post("/api/pc-control/resume")
+async def resume_pc_control() -> dict:
+    try:
+        return await asyncio.to_thread(pc_control.resume)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+@app.post("/api/pc-control/tasks")
+async def queue_pc_action(request: PCActionRequest) -> dict:
+    if not is_granted("pc_control"):
+        raise HTTPException(status_code=403, detail="Godkjenn Mus og tastatur i kontrollsenteret først.")
+    if pc_control.status()["stopped"]:
+        raise HTTPException(status_code=409, detail="PC-kontroll er stoppet.")
+    payload = request.model_dump(exclude_none=True)
+    if request.kind == "click":
+        if request.x is None or request.y is None:
+            raise HTTPException(status_code=400, detail="Klikkposisjon mangler.")
+        title = f"Virtuelt museklikk ({request.x}, {request.y})"
+        task_type = "pc_click"
+    elif request.kind == "type":
+        if not request.text.strip():
+            raise HTTPException(status_code=400, detail="Skriveteksten kan ikke være tom.")
+        title = "Skriv tekst med virtuelt tastatur"
+        task_type = "pc_type"
+    else:
+        if not request.keys:
+            raise HTTPException(status_code=400, detail="Hurtigtast mangler.")
+        title = "Utfør hurtigtast: " + " + ".join(request.keys)
+        task_type = "pc_hotkey"
+    task = create_task(task_type, title, json.dumps(payload, ensure_ascii=False))
+    return {"task": task}
 
 
 @app.get("/api/tasks")
