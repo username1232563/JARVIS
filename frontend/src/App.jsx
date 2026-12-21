@@ -140,7 +140,11 @@ export default function App() {
       fetch(API + "/api/skills").then((response) => response.ok ? response.json() : null),
       fetch(API + "/api/extensions/catalog").then((response) => response.ok ? response.json() : null)
     ]);
-    if (healthResult.status === "fulfilled") setDashboardHealth(healthResult.value);
+    if (healthResult.status === "fulfilled") {
+      setDashboardHealth(healthResult.value);
+      if (healthResult.value?.model) setActiveModel(healthResult.value.model);
+      setStatus(healthResult.value?.ollama === "connected" ? "Ollama tilkoblet" : "Ollama er ikke tilgjengelig");
+    }
     if (runtimeResult.status === "fulfilled" && runtimeResult.value) setRunningModels(runtimeResult.value.running || []);
     if (tasksResult.status === "fulfilled" && tasksResult.value) setDashboardTasks(tasksResult.value.tasks || []);
     if (skillsResult.status === "fulfilled" && skillsResult.value) {
