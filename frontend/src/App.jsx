@@ -646,7 +646,7 @@ export default function App() {
           </div>
         </section>
         {showVoice && <section className="models-card">
-          <div className="section-heading"><div><span className="eyebrow">VOICE ENGINE · LOKALT</span><h2>JARVIS-stemme</h2></div><button className="secondary-button" onClick={loadVoices}>Oppdater</button></div>
+          <div className="section-heading"><div><span className="eyebrow">VOICE ENGINE · LOKALT</span><h2>JARVIS-stemme</h2></div><button className="secondary-button" onClick={() => { loadVoices(); loadVoiceInputStatus(); }}>Oppdater</button></div>
           <div className="voice-input-card">
             <div><strong>Mikrofon · Norsk og engelsk</strong><small>{voiceInputInfo?.model_downloaded ? "Lokal modell installert" : "Lokal modell lastes ned ved første bruk"}</small></div>
             <p className="muted">Trykk for å snakke. Lyd sendes bare til JARVIS på denne PC-en, transkriberes lokalt og slettes etterpå.</p>
