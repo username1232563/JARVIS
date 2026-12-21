@@ -19,6 +19,7 @@ JARVIS is a local-first Windows desktop AI assistant. It uses a React + Vite int
 - Allowlisted Windows app launcher plus shortcuts to Desktop, Documents and Downloads. Enable **Appstarter** and approve every launch/open action in **Oppgaver**.
 - Permission Manager with deny-by-default access grants, approval-gated virtual mouse/keyboard actions and an emergency PC-control stop switch. See [PC control documentation](docs/PC-CONTROL.md).
 - Local AI agent planner, screen capture and optional vision-model analysis, approval-gated browser actions, recurring task schedules and local social-post drafts. See [autonomy documentation](docs/AUTONOMY.md).
+- JARVIS AI Core with provider routing for Ollama, Claude API and ChatGPT Codex CLI. Claude keys are stored in the Windows Credential Manager. See [AI Core documentation](docs/AI-CORE.md).
 
 ## Windows desktop app
 
@@ -71,7 +72,8 @@ On Windows, **Les opp** under an assistant reply uses the installed Windows SAPI
 ## API
 
 - `GET /api/health` — backend and Ollama status.
-- `POST /api/chat/stream` — streamed chat.
+- `POST /api/chat/stream` — streamed chat; accepts an optional AI provider selection.
+- `GET /api/ai/providers`, `POST /api/ai/providers/select`, `PUT/DELETE /api/ai/providers/claude-key` — AI provider status, selection and secure Claude key management.
 - `GET /api/models`, `GET /api/models/runtime`, `POST /api/models/pull`, `POST /api/models/active` — local model management.
 - `GET /api/voice/voices`, `POST /api/voice/selection`, `POST /api/voice/speak` — local Windows voice output.\n- `GET /api/voice/voicestudio/status`, `POST /api/voice/voicestudio/settings`, `POST /api/voice/voicestudio/speak` — optional VoiceStudio loopback bridge.
 - `GET /api/memory/search`, `POST /api/memory/{id}/metadata` — search, tag and pin memory notes.
