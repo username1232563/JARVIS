@@ -1,7 +1,8 @@
 import unittest
 from unittest.mock import patch, AsyncMock
 
-from backend.app import ai_core
+from backend.app import ai_core, main
+from fastapi.testclient import TestClient
 
 
 class AICoreTests(unittest.TestCase):
@@ -34,6 +35,26 @@ class AICoreTests(unittest.TestCase):
             result = ai_core._codex_status()
         self.assertFalse(result["available"])
         self.assertFalse(result["authenticated"])
+
+
+    def test_chat_endpoint_routes_to_selected_provider(self):
+        async def fake_reply(message, history, provider=None, model=None):
+            return "Svar fra " + str(provider)
+        with patch.object(main.ai_core, "generate_reply", fake_reply):
+            with TestClient(main.app) as client:
+                response = client.post("/api/chat", json={"message":"Hei","provider":"codex"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["reply"], "Svar fra codex")
+        self.assertEqual(response.json()["model"], "codex")
+
+    def test_provider_status_endpoint_returns_provider_list(self):
+        async def fake_status():
+            return {"selected":"ollama","providers":[{"id":"ollama","configured":True}]}
+        with patch.object(main.ai_core, "provider_status", fake_status):
+            with TestClient(main.app) as client:
+                response = client.get("/api/ai/providers")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["providers"][0]["id"], "ollama")
 
     def test_planner_uses_selected_provider_router(self):
         async def fake_plan(system, prompt, provider=None, model=None):
