@@ -4,7 +4,6 @@ The model may suggest only reviewed action types. It never receives a shell tool
 and every suggested action is persisted in the approval queue.
 """
 import json
-import re
 from urllib.parse import urlparse
 
 from .ollama_client import OLLAMA_URL, get_active_model, get_http_client
@@ -72,7 +71,6 @@ def _validate(step: dict) -> tuple[str, str, dict]:
 async def create_plan(goal: str) -> dict:
     if not goal.strip() or len(goal) > 2000:
         raise ValueError("Oppgaven må være mellom 1 og 2000 tegn.")
-    prompt = SYSTEM + "\n\nBrukerens mål:\n" + goal.strip()
     response = await get_http_client().post(
         f"{OLLAMA_URL}/api/chat",
         json={"model": get_active_model(), "stream": False, "format": "json",
@@ -90,19 +88,26 @@ async def create_plan(goal: str) -> dict:
     if not isinstance(steps, list) or len(steps) > MAX_STEPS:
         raise ValueError("Planen må inneholde maksimalt 8 handlinger.")
     created = []
+    skipped = 0
     for step in steps:
         if not isinstance(step, dict):
+            skipped += 1
             continue
-        task_type, title, payload = _validate(step)
+        try:
+            task_type, title, payload = _validate(step)
+        except ValueError:
+            skipped += 1
+            continue
         if task_type.startswith("pc_") and not is_granted("pc_control"):
+            skipped += 1
             continue
         if task_type == "browser_open_url" and not is_granted("browser_control"):
+            skipped += 1
             continue
         if task_type in {"launch_app","open_folder"} and not is_skill_enabled("app_launcher"):
+            skipped += 1
             continue
-        if task_type.startswith("pc_") and task_type == "pc_click":
-            payload["kind"] = "click"
         task = create_task(task_type, title, json.dumps(payload, ensure_ascii=False))
         created.append(task)
-    return {"goal":goal.strip(),"tasks":created,"skipped":len(steps)-len(created),
+    return {"goal":goal.strip(),"tasks":created,"skipped":skipped,
             "message":"Handlingene er lagt i godkjenningskøen. Ingenting er utført ennå." if created else "Ingen handlinger ble lagt i kø. Kontroller tillatelser eller del opp oppgaven."}
