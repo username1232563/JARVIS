@@ -231,10 +231,10 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
 
     async def events() -> AsyncIterator[str]:
         if action_reply:
-            yield json.dumps({"token": action_reply}, ensure_ascii=False) + "\\n"
+            yield json.dumps({"token": action_reply}, ensure_ascii=False) + "\n"
             if proposed_task:
-                yield json.dumps({"task": proposed_task}, ensure_ascii=False) + "\\n"
-            yield json.dumps({"done": True}) + "\\n"
+                yield json.dumps({"task": proposed_task}, ensure_ascii=False) + "\n"
+            yield json.dumps({"done": True}) + "\n"
             return
         try:
             async for token in stream_reply(request.message.strip(), history):
