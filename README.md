@@ -14,7 +14,7 @@ JARVIS is a local-first Windows desktop AI assistant. It uses a React + Vite int
 - Restricted text-file workspace; new files require approval.\n- Search within the JARVIS workspace without scanning the rest of the PC.
 - Built-in skill registry with enable/disable controls, searchable extension catalogue, status filters and an audit log.
 - Keyboard shortcuts: `Ctrl+K` focuses chat; `Esc` stops an active response.
-- Local Windows text-to-speech with selectable installed SAPI voices.
+- Local Windows text-to-speech with selectable installed SAPI voices, plus an optional VoiceStudio local API bridge for saved voice profiles.
 - Optional PC overview for CPU, RAM, disk and NVIDIA GPU metrics. Enable **PC-oversikt** in **Ferdigheter** before opening the panel. GPU metrics require `nvidia-smi`.
 - Allowlisted Windows app launcher plus shortcuts to Desktop, Documents and Downloads. Enable **Appstarter** and approve every launch/open action in **Oppgaver**.
 
@@ -64,14 +64,14 @@ npm run dev
 
 ## Local voice
 
-On Windows, **Les opp** under an assistant reply uses the installed Windows SAPI voice. Speech is processed locally. Microphone input and voice cloning are not yet implemented. Voice cloning requires explicit consent and separate model-weight licence review; see [VOICE-ENGINE](docs/VOICE-ENGINE.md).
+On Windows, **Les opp** under an assistant reply uses the installed Windows SAPI voice. Speech is processed locally. Microphone input is supported through local transcription. Voice cloning is provided by an optional separately installed VoiceStudio instance through its loopback OpenAI-compatible speech API. Save a voice profile in VoiceStudio, paste its profile ID into JARVIS → Stemme, and enable it to use that voice for read-aloud. Only use voices with the speaker’s explicit permission. VoiceStudio code is AGPL-3.0; downloaded models and tokenizers have separate terms, and the default OmniVoice weights are marked non-commercial. Review the model terms before any commercial use. See [VOICE-ENGINE](docs/VOICE-ENGINE.md).
 
 ## API
 
 - `GET /api/health` — backend and Ollama status.
 - `POST /api/chat/stream` — streamed chat.
 - `GET /api/models`, `GET /api/models/runtime`, `POST /api/models/pull`, `POST /api/models/active` — local model management.
-- `GET /api/voice/voices`, `POST /api/voice/selection`, `POST /api/voice/speak` — local Windows voice output.
+- `GET /api/voice/voices`, `POST /api/voice/selection`, `POST /api/voice/speak` — local Windows voice output.\n- `GET /api/voice/voicestudio/status`, `POST /api/voice/voicestudio/settings`, `POST /api/voice/voicestudio/speak` — optional VoiceStudio loopback bridge.
 - `GET /api/memory/search`, `POST /api/memory/{id}/metadata` — search, tag and pin memory notes.
 - `GET /api/extensions/catalog` — extension catalogue and implementation status.
 - `GET /api/folders` — allowlisted Windows folders; opening requires approval.
