@@ -201,6 +201,19 @@ def approve_task(task_id: int) -> dict | None:
         elif row["task_type"] in {"pc_click", "pc_type", "pc_hotkey"}:
             from .pc_control import execute
             result = execute(payload)
+        elif row["task_type"] == "browser_open_url":
+            from urllib.parse import urlparse
+            import webbrowser
+            from .permissions import is_granted
+            url = payload.get("url")
+            parsed = urlparse(url if isinstance(url, str) else "")
+            if not is_granted("browser_control"):
+                raise PermissionError("Nettleser-tillatelsen er ikke godkjent.")
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.username or parsed.password:
+                raise ValueError("Bare vanlige HTTP/HTTPS-nettadresser støttes.")
+            if not webbrowser.open(url, new=2):
+                raise RuntimeError("Kunne ikke åpne standardnettleseren.")
+            result = "Åpnet nettsiden i standardnettleseren."
         else:
             raise ValueError("Denne oppgavetypen støttes ikke.")
         db.execute(
