@@ -173,9 +173,9 @@ def approve_task(task_id: int) -> dict | None:
         if row["status"] != "awaiting_approval":
             raise ValueError("Oppgaven venter ikke på godkjenning.")
         payload = json.loads(row["payload"])
-        skill_id = "memory_notes" if row["task_type"] == "save_memory_note" else "workspace_files" if row["task_type"] == "create_workspace_file" else "app_launcher" if row["task_type"] in {"launch_app", "open_folder"} else None
-        skill = db.execute("SELECT enabled FROM skills WHERE skill_id = ?", (skill_id,)).fetchone() if skill_id else None
-        if skill is None or not skill["enabled"]:
+        skill_id = "memory_notes" if row["task_type"] == "save_memory_note" else "workspace_files" if row["task_type"] == "create_workspace_file" else "app_launcher" if row["task_type"] in {"launch_app", "open_folder"} else "pc_control" if row["task_type"].startswith("pc_") else None
+        skill = db.execute("SELECT enabled FROM skills WHERE skill_id = ?", (skill_id,)).fetchone() if skill_id and not row["task_type"].startswith("pc_") else None
+        if not row["task_type"].startswith("pc_") and (skill is None or not skill["enabled"]):
             raise ValueError("Denne ferdigheten er deaktivert eller ikke registrert.")
         if row["task_type"] == "save_memory_note":
             content = payload.get("content")
@@ -198,6 +198,9 @@ def approve_task(task_id: int) -> dict | None:
                 raise ValueError("Oppgaven mangler en gyldig mappe-ID.")
             opened = open_approved_folder(folder_id)
             result = "Åpnet mappen " + opened["name"] + "."
+        elif row["task_type"] in {"pc_click", "pc_type", "pc_hotkey"}:
+            from .pc_control import execute
+            result = execute(payload)
         else:
             raise ValueError("Denne oppgavetypen støttes ikke.")
         db.execute(
