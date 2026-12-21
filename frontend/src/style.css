@@ -30,3 +30,13 @@
 .extension-controls input,.extension-controls select{min-width:0;background:#0a111d;border:1px solid #2b3b50;border-radius:9px;padding:11px 12px;color:#edf2ff;font:12px Arial,sans-serif}
 .extension-controls input:focus,.extension-controls select:focus{outline:none;border-color:#4aaec8}
 @media(max-width:520px){.extension-controls{grid-template-columns:1fr}.extension-controls select{min-height:40px}}
+
+.voice-input-card{margin:18px 0;padding:17px;border:1px solid #2b5366;border-radius:12px;background:linear-gradient(135deg,#102738,#0b1825)}
+.voice-input-card>div:first-child{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.voice-input-card strong,.voice-input-card small{display:block}
+.voice-input-card strong{font-size:13px;color:#e5f7ff}
+.voice-input-card small{font-size:10px;color:#80a5b9}
+.voice-input-card p{margin:12px 0;font-size:11px;line-height:1.6}
+.voice-input-card button{min-height:38px}
+.composer .secondary-button,.composer .stop-button{flex:0 0 auto;padding:0 15px}
+@media(max-width:720px){.voice-input-card>div:first-child{align-items:flex-start;flex-direction:column}.composer{flex-wrap:wrap}.composer input{flex-basis:100%}.composer button{min-height:42px;flex:1}}
