@@ -85,6 +85,10 @@ class PullRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
 
 
+class JarvisModelBuildRequest(BaseModel):
+    base_model: str | None = Field(default=None, max_length=120)
+
+
 class AIProviderSelectionRequest(BaseModel):
     provider: str = Field(pattern="^(ollama|claude|codex)$")
 
@@ -380,6 +384,37 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
         media_type="application/x-ndjson",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+
+
+@app.get("/api/models/jarvis/status")
+async def get_jarvis_model_status() -> dict:
+    try:
+        return await ai_core.jarvis_model_status()
+    except httpx.ConnectError as exc:
+        raise HTTPException(status_code=503, detail="Ollama kjører ikke.") from exc
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail="Kunne ikke hente JARVIS-modellstatus.") from exc
+
+
+@app.post("/api/models/jarvis/create")
+async def build_jarvis_model(request: JarvisModelBuildRequest) -> dict:
+    try:
+        return await ai_core.create_jarvis_model(request.base_model)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except httpx.ConnectError as exc:
+        raise HTTPException(status_code=503, detail="Ollama kjører ikke. Start Ollama og prøv igjen.") from exc
+    except httpx.HTTPStatusError as exc:
+        detail = "Ollama kunne ikke bygge JARVIS-modellen."
+        try:
+            detail = exc.response.json().get("error", detail)
+        except Exception:
+            pass
+        raise HTTPException(status_code=502, detail=detail[:400]) from exc
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="Byggingen tok for lang tid. Kontroller Ollama og prøv igjen.") from exc
 
 
 @app.get("/api/models")
