@@ -7,3 +7,4 @@ psutil>=6.0,<8.0
 python-multipart>=0.0.9,<1.0
 faster-whisper>=1.1,<2.0
 pyautogui>=0.9.54,<1.0
+keyring>=25.6,<27.0
