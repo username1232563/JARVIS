@@ -8,14 +8,14 @@ from typing import AsyncIterator
 import httpx
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, Response
 from pydantic import BaseModel, Field
 
 from .ollama_client import OLLAMA_URL, generate_reply, stream_reply, get_active_model, set_active_model, get_http_client, close_http_client
 from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events, get_setting)
 from .workspace import list_text_files, read_text_file, search_text_files
 from .voice import voice_status, speak_text, list_voices, set_voice
-from . import voicestudio, pc_control
+from . import voicestudio, pc_control, agent_engine, scheduler, social_drafts
 from .permissions import list_permissions, set_grant, is_granted
 from .speech_to_text import speech_status, transcribe_audio_file
 from .voice_commands import parse_local_action
@@ -29,8 +29,25 @@ import tempfile
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     initialize()
+    scheduler.initialize_scheduler()
+    social_drafts.initialize_social()
+    worker = asyncio.create_task(_scheduler_worker())
     yield
+    worker.cancel()
+    try:
+        await worker
+    except asyncio.CancelledError:
+        pass
     await close_http_client()
+
+
+async def _scheduler_worker():
+    while True:
+        try:
+            await asyncio.to_thread(scheduler.queue_due_schedules)
+        except Exception:
+            pass
+        await asyncio.sleep(10)
 
 
 app = FastAPI(title="JARVIS API", version="0.4.0", lifespan=lifespan)
@@ -94,6 +111,25 @@ class MemoryMetadataRequest(BaseModel):
 
 class PermissionRequest(BaseModel):
     enabled: bool
+
+
+class AgentPlanRequest(BaseModel):
+    goal: str = Field(min_length=1, max_length=2000)
+
+
+class ScheduleRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    task_type: str = Field(min_length=1, max_length=40)
+    payload: dict = Field(default_factory=dict)
+    run_at: str = Field(min_length=10, max_length=50)
+    repeat_rule: str = Field(default="none", pattern="^(none|daily|weekly)$")
+
+
+class SocialDraftRequest(BaseModel):
+    platform: str = Field(pattern="^(tiktok|youtube_shorts|instagram_reels)$")
+    video_path: str = Field(min_length=1, max_length=1000)
+    caption: str = Field(min_length=1, max_length=2200)
+    hashtags: str = Field(default="", max_length=1000)
 
 
 class PCActionRequest(BaseModel):
@@ -364,7 +400,7 @@ async def delete_model(model_name: str) -> dict:
         raise HTTPException(status_code=400, detail=f"Kunne ikke slette modellen (HTTP {exc.response.status_code}).") from exc
 
 class TaskCreateRequest(BaseModel):
-    task_type: str = Field(pattern="^(save_memory_note|create_workspace_file|launch_app|open_folder|pc_click|pc_type|pc_hotkey)$")
+    task_type: str = Field(pattern="^(save_memory_note|create_workspace_file|launch_app|open_folder|pc_click|pc_type|pc_hotkey|browser_open_url)$")
     content: str = Field(default="", max_length=100000)
     filename: str | None = Field(default=None, max_length=84)
     app_id: str | None = Field(default=None, max_length=32)
@@ -471,6 +507,86 @@ async def update_permission(permission_id: str, request: PermissionRequest) -> d
 @app.get("/api/pc-control/status")
 async def get_pc_control_status() -> dict:
     return await asyncio.to_thread(pc_control.status)
+
+
+@app.get("/api/screen/capture")
+async def capture_screen():
+    if not is_granted("screen_read"):
+        raise HTTPException(status_code=403, detail="Godkjenn Skjermlesing i kontrollsenteret først.")
+    try:
+        import io
+        import pyautogui
+        image = await asyncio.to_thread(pyautogui.screenshot)
+        output = io.BytesIO()
+        image.save(output, format="PNG")
+        return Response(content=output.getvalue(), media_type="image/png", headers={"Cache-Control":"no-store"})
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Kunne ikke hente skjermbildet: " + str(exc)[:200]) from exc
+
+
+@app.post("/api/agent/plan")
+async def create_agent_plan(request: AgentPlanRequest) -> dict:
+    try:
+        return await agent_engine.create_plan(request.goal)
+    except httpx.ConnectError as exc:
+        raise HTTPException(status_code=503, detail="Ollama kjører ikke. Start Ollama og prøv igjen.") from exc
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail="AI-modellen kunne ikke lage en plan.") from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/schedules")
+async def get_schedules() -> dict:
+    return {"schedules": await asyncio.to_thread(scheduler.list_schedules)}
+
+
+@app.post("/api/schedules")
+async def add_schedule(request: ScheduleRequest) -> dict:
+    try:
+        step = {"type": request.task_type, **request.payload}
+        task_type, title, payload = agent_engine._validate(step)
+        if task_type.startswith("pc_") and (not is_granted("pc_control") or pc_control.status()["stopped"]):
+            raise PermissionError("Godkjenn og start PC-kontroll før du planlegger PC-handlinger.")
+        if task_type == "browser_open_url" and not is_granted("browser_control"):
+            raise PermissionError("Godkjenn Nettleser før du planlegger nettleserhandlinger.")
+        if task_type in {"launch_app","open_folder"} and not is_skill_enabled("app_launcher"):
+            raise PermissionError("Aktiver Appstarter før du planlegger denne handlingen.")
+        job = await asyncio.to_thread(scheduler.create_schedule, request.title, task_type, payload, request.run_at, request.repeat_rule)
+        return {"schedule": job}
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/schedules/{job_id}/cancel")
+async def stop_schedule(job_id: int) -> dict:
+    removed = await asyncio.to_thread(scheduler.cancel_schedule, job_id)
+    if not removed:
+        raise HTTPException(status_code=404, detail="Fant ikke en aktiv planlagt oppgave.")
+    return {"status":"cancelled","id":job_id}
+
+
+@app.get("/api/social/drafts")
+async def get_social_drafts() -> dict:
+    return {"drafts": await asyncio.to_thread(social_drafts.list_drafts)}
+
+
+@app.post("/api/social/drafts")
+async def add_social_draft(request: SocialDraftRequest) -> dict:
+    try:
+        draft = await asyncio.to_thread(social_drafts.create_draft, request.platform, request.video_path, request.caption, request.hashtags)
+        return {"draft":draft,"publishing":"not_configured"}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.delete("/api/social/drafts/{draft_id}")
+async def remove_social_draft(draft_id: int) -> dict:
+    if not await asyncio.to_thread(social_drafts.delete_draft, draft_id):
+        raise HTTPException(status_code=404, detail="Fant ikke et redigerbart utkast.")
+    return {"status":"deleted","id":draft_id}
 
 
 @app.post("/api/pc-control/stop")
