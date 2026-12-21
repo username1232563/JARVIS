@@ -40,3 +40,15 @@
 .voice-input-card button{min-height:38px}
 .composer .secondary-button,.composer .stop-button{flex:0 0 auto;padding:0 15px}
 @media(max-width:720px){.voice-input-card>div:first-child{align-items:flex-start;flex-direction:column}.composer{flex-wrap:wrap}.composer input{flex-basis:100%}.composer button{min-height:42px;flex:1}}
+
+.pc-control-panel{border-color:#31536c;background:linear-gradient(135deg,#102337,#0b1522)}
+.pc-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}
+.pc-stop-row{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}
+.pc-stop-row button{min-height:42px}
+.pc-action-form{display:grid;gap:10px;margin-top:20px;padding:16px;border:1px solid #2b4058;border-radius:12px;background:#091421}
+.pc-action-form>strong{font-size:13px}
+.pc-action-form input,.pc-action-form select{min-width:0;width:100%;background:#0a111d;border:1px solid #2b3b50;border-radius:9px;padding:12px;color:#edf2ff;font:13px Arial,sans-serif}
+.pc-action-form button{min-height:42px;border:0;border-radius:9px;background:#55c5df;color:#07131d;font-weight:700;cursor:pointer}
+.pc-action-form button:disabled{opacity:.4;cursor:not-allowed}
+.pc-input-pair{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+@media(max-width:520px){.pc-status-grid{grid-template-columns:1fr}.pc-stop-row{flex-direction:column}.pc-stop-row button{width:100%}}
