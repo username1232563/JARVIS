@@ -42,6 +42,24 @@ class VoiceApiTests(unittest.TestCase):
             response = client.post("/api/voice/transcribe", files={"file": ("sample.txt", b"not audio", "text/plain")})
         self.assertEqual(response.status_code, 415)
 
+    def test_voice_command_creates_approval_task_without_calling_ollama(self):
+        task = {"id": 41, "task_type": "launch_app", "status": "awaiting_approval", "title": "Åpne program: Kalkulator"}
+        with patch.object(main, "is_skill_enabled", return_value=True), patch.object(main, "create_task", return_value=task) as create:
+            with TestClient(main.app) as client:
+                response = client.post("/api/chat/stream", json={"message": "Åpne kalkulator", "history": []})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('"task":', response.text)
+        self.assertIn('"awaiting_approval"', response.text)
+        create.assert_called_once()
+
+    def test_voice_command_refuses_to_act_when_app_launcher_is_disabled(self):
+        with patch.object(main, "is_skill_enabled", return_value=False), patch.object(main, "create_task") as create:
+            with TestClient(main.app) as client:
+                response = client.post("/api/chat/stream", json={"message": "Open calculator", "history": []})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Appstarter er deaktivert", response.text)
+        create.assert_not_called()
+
     def test_voice_input_status_reports_local_engine(self):
         with patch.object(main, "speech_status", return_value={"available": True, "model": "base", "model_downloaded": False}):
             with TestClient(main.app) as client:
