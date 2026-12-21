@@ -175,7 +175,7 @@ def approve_task(task_id: int) -> dict | None:
         payload = json.loads(row["payload"])
         skill_id = "memory_notes" if row["task_type"] == "save_memory_note" else "workspace_files" if row["task_type"] == "create_workspace_file" else "app_launcher" if row["task_type"] in {"launch_app", "open_folder"} else "pc_control" if row["task_type"].startswith("pc_") else None
         skill = db.execute("SELECT enabled FROM skills WHERE skill_id = ?", (skill_id,)).fetchone() if skill_id and not row["task_type"].startswith("pc_") else None
-        if not row["task_type"].startswith("pc_") and (skill is None or not skill["enabled"]):
+        if not row["task_type"].startswith("pc_") and row["task_type"] != "browser_open_url" and (skill is None or not skill["enabled"]):
             raise ValueError("Denne ferdigheten er deaktivert eller ikke registrert.")
         if row["task_type"] == "save_memory_note":
             content = payload.get("content")
