@@ -6,3 +6,22 @@
 .system-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}.system-metric{min-width:0;padding:18px;border:1px solid #26364a;border-radius:10px;background:#0a111d}.system-metric span,.system-metric small{display:block;color:#8498b2;font-size:10px;letter-spacing:1px}.system-metric strong{display:block;margin:10px 0 6px;font-size:clamp(18px,3vw,27px);overflow-wrap:anywhere;color:#e8f2ff}.system-metric small{letter-spacing:0;font-size:11px}@media(max-width:720px){.system-grid{grid-template-columns:1fr}}
 
 .stop-button{border:1px solid #7a4650!important;background:#3b1c27!important;color:#ffd4d9!important}.stop-button:hover{background:#552431!important}.chat-actions{flex-wrap:wrap}.composer{align-items:stretch}.composer .stop-button{padding:0 18px}@media(max-width:520px){.composer{flex-wrap:wrap}.composer input{flex-basis:100%;min-height:46px}.composer button{min-height:42px;flex:1}}
+
+
+.command-center{margin:0 0 20px;padding:24px;border:1px solid #2b4058;border-radius:18px;background:linear-gradient(135deg,rgba(22,43,65,.96),rgba(12,22,36,.98));box-shadow:0 18px 55px #02071155}
+.command-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.command-heading h2{margin:8px 0 6px;font-size:clamp(20px,3vw,27px);font-weight:600;letter-spacing:-.4px}
+.command-heading p{margin:0;color:#92a8c1;font-size:12px;line-height:1.6}
+.command-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:22px}
+.command-tile{min-width:0;padding:15px;border:1px solid #2a4057;border-radius:12px;background:#0a1422aa}
+.command-tile span,.command-tile small{display:block;color:#8299b3;font-size:9px;letter-spacing:1.1px}
+.command-tile strong{display:block;margin:10px 0 5px;color:#e9f6ff;font-size:clamp(17px,2.2vw,24px);overflow-wrap:anywhere}
+.command-tile small{font-size:10px;letter-spacing:0;line-height:1.45;overflow-wrap:anywhere}
+.command-system{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;margin-top:13px;padding:12px 14px;border:1px solid #24394f;border-radius:10px;background:#0a1422aa;color:#b9cce0;font-size:11px}
+.command-system span{color:#6fcfe5;font-size:9px;font-weight:700;letter-spacing:1.5px}
+.command-quick-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
+.command-quick-actions .secondary-button{padding:9px 13px}
+.nav-item.active{box-shadow:inset 2px 0 #65d6ee}
+.audit-panel{margin-top:20px}
+@media(max-width:900px){.command-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.command-center{padding:18px 15px}.command-heading{flex-direction:column}.command-heading>.secondary-button{width:100%;min-height:40px}.command-grid{gap:8px}.command-tile{padding:12px}.command-system{gap:9px 12px}.command-quick-actions .secondary-button{flex:1}}
