@@ -42,11 +42,11 @@ class ChatContextTests(unittest.TestCase):
 
 
     def test_stream_endpoint_returns_incremental_ndjson_tokens(self):
-        async def fake_stream(_message, _history):
+        async def fake_stream(_message, _history, _provider=None, _model=None):
             yield "Hei"
             yield " verden"
 
-        with patch.object(main, "stream_reply", fake_stream):
+        with patch.object(main.ai_core, "stream_reply", fake_stream):
             with TestClient(main.app) as client:
                 response = client.post("/api/chat/stream", json={"message": "Hei", "history": []})
 
