@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from .ollama_client import OLLAMA_URL, get_active_model, get_http_client
 from .database import create_task
 from .permissions import is_granted
-from .pc_control import ALLOWED_KEYS
+from .pc_control import ALLOWED_HOTKEYS
 
 MAX_STEPS = 8
 SYSTEM = """You are JARVIS task planner. Convert the user's goal into a short JSON plan.
@@ -61,10 +61,12 @@ def _validate(step: dict) -> tuple[str, str, dict]:
         return kind, "Skriv tekst: " + value[:70], {"kind": "type", "text": value}
     if kind == "pc_hotkey":
         keys = step.get("keys")
-        if not isinstance(keys, list) or not 1 <= len(keys) <= 3 or any(str(k).lower() not in ALLOWED_KEYS for k in keys):
+        if not isinstance(keys, list):
             raise ValueError("Hurtigtasten er ikke tillatt.")
-        normalized = [str(k).lower() for k in keys]
-        return kind, "Hurtigtast: " + " + ".join(normalized), {"kind": "hotkey", "keys": normalized}
+        normalized = tuple(str(k).lower() for k in keys)
+        if normalized not in ALLOWED_HOTKEYS:
+            raise ValueError("Hurtigtasten er ikke på JARVIS sin godkjente liste.")
+        return kind, "Hurtigtast: " + " + ".join(normalized), {"kind": "hotkey", "keys": list(normalized)}
     raise ValueError("Handlingen støttes ikke av JARVIS.")
 
 async def create_plan(goal: str) -> dict:
