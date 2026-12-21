@@ -29,5 +29,26 @@ class VoiceApiTests(unittest.TestCase):
         speak.assert_called_once_with("Hei", "voice-1")
 
 
+    def test_transcribe_endpoint_accepts_audio_and_uses_local_engine(self):
+        with patch.object(main, "transcribe_audio_file", return_value={"text": "Hei JARVIS", "language": "no", "model": "base"}) as transcribe:
+            with TestClient(main.app) as client:
+                response = client.post("/api/voice/transcribe", files={"file": ("sample.webm", b"fake-audio", "audio/webm")})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["text"], "Hei JARVIS")
+        self.assertTrue(transcribe.called)
+
+    def test_transcribe_endpoint_rejects_non_audio_uploads(self):
+        with TestClient(main.app) as client:
+            response = client.post("/api/voice/transcribe", files={"file": ("sample.txt", b"not audio", "text/plain")})
+        self.assertEqual(response.status_code, 415)
+
+    def test_voice_input_status_reports_local_engine(self):
+        with patch.object(main, "speech_status", return_value={"available": True, "model": "base", "model_downloaded": False}):
+            with TestClient(main.app) as client:
+                response = client.get("/api/voice/input/status")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["model"], "base")
+
+
 if __name__ == "__main__":
     unittest.main()
