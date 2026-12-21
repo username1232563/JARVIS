@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -15,11 +15,14 @@ from .ollama_client import OLLAMA_URL, generate_reply, stream_reply, get_active_
 from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events, get_setting)
 from .workspace import list_text_files, read_text_file, search_text_files
 from .voice import voice_status, speak_text, list_voices, set_voice
+from .speech_to_text import speech_status, transcribe_audio_file
+from .voice_commands import parse_local_action
 from .system_status import get_system_status
 from .app_launcher import list_approved_apps, list_approved_folders
 from .memory_v2 import list_notes as list_memory_v2, search_notes as search_memory_v2, update_metadata as update_memory_metadata
 from pathlib import Path
 import asyncio
+import tempfile
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -92,6 +95,56 @@ async def get_voice_status() -> dict:
     return voice_status()
 
 
+@app.get("/api/voice/input/status")
+async def get_voice_input_status() -> dict:
+    return speech_status()
+
+
+@app.post("/api/voice/transcribe")
+async def transcribe_voice(file: UploadFile = File(...)) -> dict:
+    content_type = (file.content_type or "").lower().split(";")[0].strip()
+    suffixes = {
+        "audio/webm": ".webm",
+        "audio/ogg": ".ogg",
+        "audio/wav": ".wav",
+        "audio/x-wav": ".wav",
+        "audio/mp4": ".mp4",
+        "audio/mpeg": ".mp3",
+    }
+    if content_type not in suffixes:
+        raise HTTPException(status_code=415, detail="Lydformatet støttes ikke. Bruk WebM, OGG, WAV eller MP4-lyd.")
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(prefix="jarvis-audio-", suffix=suffixes[content_type], delete=False) as temp:
+            temp_path = temp.name
+            total = 0
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > 15 * 1024 * 1024:
+                    raise HTTPException(status_code=413, detail="Lydklippet er for stort. Maksgrensen er 15 MB.")
+                temp.write(chunk)
+        if total == 0:
+            raise HTTPException(status_code=400, detail="Lydklippet er tomt.")
+        result = await asyncio.to_thread(transcribe_audio_file, temp_path)
+        if not result.get("text", "").strip():
+            raise HTTPException(status_code=422, detail="Jeg fant ingen tydelig tale i lydklippet.")
+        return result
+    except HTTPException:
+        raise
+    except (RuntimeError, OSError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Lokal talegjenkjenning feilet: " + str(exc)[:300]) from exc
+    finally:
+        await file.close()
+        if temp_path:
+            try:
+                Path(temp_path).unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 @app.get("/api/voice/voices")
 async def get_voice_options() -> dict:
     try:
@@ -162,8 +215,27 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
     if not request.message.strip():
         raise HTTPException(status_code=400, detail="Meldingen kan ikke være tom.")
     history = [{"role": item.role, "content": item.content} for item in request.history]
+    action = parse_local_action(request.message)
+    proposed_task = None
+    action_reply = None
+    if action:
+        if not is_skill_enabled("app_launcher"):
+            action_reply = "Appstarter er deaktivert. Aktiver ferdigheten under Utvidelser før du ber meg åpne programmer eller mapper."
+        else:
+            proposed_task = create_task(
+                action["task_type"],
+                action["title"],
+                json.dumps(action["payload"], ensure_ascii=False),
+            )
+            action_reply = action["title"] + " er lagt i oppgaver. Jeg åpner det først når du godkjenner."
 
     async def events() -> AsyncIterator[str]:
+        if action_reply:
+            yield json.dumps({"token": action_reply}, ensure_ascii=False) + "\\n"
+            if proposed_task:
+                yield json.dumps({"task": proposed_task}, ensure_ascii=False) + "\\n"
+            yield json.dumps({"done": True}) + "\\n"
+            return
         try:
             async for token in stream_reply(request.message.strip(), history):
                 yield json.dumps({"token": token}, ensure_ascii=False) + "\n"
