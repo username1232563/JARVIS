@@ -8,7 +8,7 @@ import re
 from urllib.parse import urlparse
 
 from .ollama_client import OLLAMA_URL, get_active_model, get_http_client
-from .database import create_task
+from .database import create_task, is_skill_enabled
 from .permissions import is_granted
 from .pc_control import ALLOWED_HOTKEYS
 
@@ -98,7 +98,7 @@ async def create_plan(goal: str) -> dict:
             continue
         if task_type == "browser_open_url" and not is_granted("browser_control"):
             continue
-        if task_type in {"launch_app","open_folder"} and not is_granted("app_launcher"):
+        if task_type in {"launch_app","open_folder"} and not is_skill_enabled("app_launcher"):
             continue
         if task_type.startswith("pc_") and task_type == "pc_click":
             payload["kind"] = "click"
