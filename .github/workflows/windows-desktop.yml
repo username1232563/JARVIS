@@ -37,7 +37,7 @@ jobs:
           pip install -r requirements.txt pyinstaller
       - name: Package local backend
         run: |
-          pyinstaller --noconfirm --clean --onefile --name jarvis-api --distpath backend-dist --workpath build/pyinstaller --specpath build --collect-all fastapi --collect-all uvicorn --collect-all pydantic --collect-all pyttsx3 --collect-all comtypes --collect-all psutil --collect-submodules backend.app --hidden-import backend.app.main --hidden-import backend.app.ollama_client --hidden-import backend.app.database --hidden-import backend.app.workspace --hidden-import pyttsx3.drivers.sapi5 --hidden-import comtypes.client --add-data "extensions/catalog.json;extensions" backend/app/desktop_server.py
+          pyinstaller --noconfirm --clean --onefile --name jarvis-api --distpath backend-dist --workpath build/pyinstaller --specpath build --collect-all fastapi --collect-all uvicorn --collect-all pydantic --collect-all pyttsx3 --collect-all comtypes --collect-all psutil --collect-submodules backend.app --hidden-import backend.app.main --hidden-import backend.app.ollama_client --hidden-import backend.app.database --hidden-import backend.app.workspace --hidden-import pyttsx3.drivers.sapi5 --hidden-import comtypes.client --add-data "${{ github.workspace }}/extensions/catalog.json;extensions" backend/app/desktop_server.py
       - name: Install desktop dependencies
         run: npm install
       - name: Build Windows installer
