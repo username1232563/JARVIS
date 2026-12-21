@@ -69,6 +69,8 @@ export default function App() {
   const [voiceStatusMessage, setVoiceStatusMessage] = useState("");
   const [memorySearchQuery, setMemorySearchQuery] = useState("");
   const [extensionCatalog, setExtensionCatalog] = useState([]);
+  const [extensionQuery, setExtensionQuery] = useState("");
+  const [extensionStatusFilter, setExtensionStatusFilter] = useState("all");
   const [runningModels, setRunningModels] = useState([]);
   const [dashboardHealth, setDashboardHealth] = useState(null);
   const [dashboardTasks, setDashboardTasks] = useState([]);
@@ -587,7 +589,13 @@ export default function App() {
           <div className="model-list">{skills.map((skill) => <div className="model-row" key={skill.id}><div><strong>{skill.name} {skill.enabled ? "· Aktiv" : "· Deaktivert"}</strong><small>{skill.description}<br />Tillatelser: {skill.permissions.join(", ")}</small></div><button className={skill.enabled ? "delete-button" : "selected-button"} onClick={() => toggleSkill(skill)}>{skill.enabled ? "Deaktiver" : "Aktiver"}</button></div>)}{skills.length === 0 && <p className="muted">Ingen ferdigheter registrert.</p>}</div>
           <div className="audit-panel">
             <div className="section-heading"><strong>Utvidelseskatalog</strong><span className="muted">{extensionCatalog.filter((item) => item.status === "implemented").length} implementert av {extensionCatalog.length}</span></div>
-            <div className="model-list">{extensionCatalog.map((extension) => <div className="model-row" key={extension.id}><div><strong>{extension.name} · {extension.status === "implemented" ? "Implementert" : "Planlagt"}</strong><small>{extension.description}</small></div><span className="muted">{extension.requires_approval ? "Godkjenning kreves" : ""}</span></div>)}</div>
+            <div className="extension-controls">
+              <input value={extensionQuery} onChange={(event) => setExtensionQuery(event.target.value)} placeholder="Søk etter utvidelse…" aria-label="Søk etter utvidelse" />
+              <select value={extensionStatusFilter} onChange={(event) => setExtensionStatusFilter(event.target.value)} aria-label="Filtrer utvidelser">
+                <option value="all">Alle statuser</option><option value="implemented">Implementert</option><option value="planned">Planlagt</option>
+              </select>
+            </div>
+            <div className="model-list">{extensionCatalog.filter((extension) => (extensionStatusFilter === "all" || extension.status === extensionStatusFilter) && (extension.name + " " + extension.description + " " + extension.category).toLowerCase().includes(extensionQuery.trim().toLowerCase())).map((extension) => <div className="model-row" key={extension.id}><div><strong>{extension.name} · {extension.status === "implemented" ? "Implementert" : "Planlagt"}</strong><small>{extension.description}</small></div><span className="muted">{extension.requires_approval ? "Godkjenning kreves" : ""}</span></div>)}{extensionCatalog.filter((extension) => (extensionStatusFilter === "all" || extension.status === extensionStatusFilter) && (extension.name + " " + extension.description + " " + extension.category).toLowerCase().includes(extensionQuery.trim().toLowerCase())).length === 0 && <p className="muted">Ingen utvidelser matcher søket.</p>}</div>
           </div>
           <div className="audit-panel"><div className="section-heading"><strong>Aktivitetslogg</strong><button className="secondary-button" onClick={loadAudit}>Oppdater logg</button></div><div className="model-list">{auditEvents.map((event) => <div className="model-row" key={event.id}><div><strong>{event.event_type}</strong><small>{event.target}{event.details ? " · " + event.details : ""} · {new Date(event.created_at + "Z").toLocaleString("no-NO")}</small></div></div>)}{auditEvents.length === 0 && <p className="muted">Ingen aktivitet registrert ennå.</p>}</div></div>
           <p className="privacy-note">Bare innebygde og gjennomgåtte ferdigheter vises her. Eksterne moduler kan ikke installeres eller kjøre vilkårlig kode ennå.</p>
