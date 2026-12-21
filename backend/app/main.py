@@ -15,6 +15,7 @@ from .ollama_client import OLLAMA_URL, generate_reply, stream_reply, get_active_
 from .database import (add_memory_note, delete_memory_note, initialize, list_memory_notes, create_task, list_tasks, approve_task, cancel_task, list_skills, set_skill_enabled, is_skill_enabled, list_audit_events, get_setting)
 from .workspace import list_text_files, read_text_file, search_text_files
 from .voice import voice_status, speak_text, list_voices, set_voice
+from . import voicestudio
 from .speech_to_text import speech_status, transcribe_audio_file
 from .voice_commands import parse_local_action
 from .system_status import get_system_status
@@ -88,6 +89,41 @@ class VoiceSelectionRequest(BaseModel):
 class MemoryMetadataRequest(BaseModel):
     tags: list[str] = Field(default_factory=list, max_length=10)
     pinned: bool = False
+
+
+class VoiceStudioSettingsRequest(BaseModel):
+    profile_id: str = Field(default="", max_length=200)
+    enabled: bool = False
+
+
+@app.get("/api/voice/voicestudio/status")
+async def get_voicestudio_status() -> dict:
+    return await asyncio.to_thread(voicestudio.status)
+
+
+@app.post("/api/voice/voicestudio/settings")
+async def save_voicestudio_settings(request: VoiceStudioSettingsRequest) -> dict:
+    try:
+        await asyncio.to_thread(voicestudio.save_profile_id, request.profile_id)
+        await asyncio.to_thread(voicestudio.set_enabled, request.enabled)
+        return {"status": "saved", "profile_id": request.profile_id.strip(), "enabled": request.enabled}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/voice/voicestudio/speak")
+async def speak_with_voicestudio(request: SpeakRequest):
+    if not voicestudio.is_enabled():
+        raise HTTPException(status_code=409, detail="VoiceStudio-stemme er ikke aktivert i JARVIS.")
+    text = request.text.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Teksten kan ikke være tom.")
+    try:
+        audio = await asyncio.to_thread(voicestudio.synthesize, text)
+        from fastapi.responses import Response
+        return Response(content=audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.get("/api/voice/status")
