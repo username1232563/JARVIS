@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import PcControlPanel from "./PcControlPanel.jsx";
 import AgentAutomationPanel from "./AgentAutomationPanel.jsx";
+import AIProviderPanel from "./AIProviderPanel.jsx";
 
 const API = "http://127.0.0.1:8000";
 
@@ -36,6 +37,8 @@ export default function App() {
   const [responseTiming, setResponseTiming] = useState(null);
   const [models, setModels] = useState([]);
   const [activeModel, setActiveModel] = useState("gpt-oss:20b");
+  const [aiProvider, setAiProvider] = useState("ollama");
+  const [aiModel, setAiModel] = useState("");
   const [modelName, setModelName] = useState("");
   const [modelStatus, setModelStatus] = useState("");
   const [pulling, setPulling] = useState(false);
@@ -568,7 +571,7 @@ export default function App() {
       const response = await fetch(API + "/api/chat/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, history }),
+        body: JSON.stringify({ message: text, history, provider: aiProvider, model: aiModel.trim() || null }),
         signal: controller.signal,
       });
       if (!response.ok || !response.body) {
@@ -697,6 +700,7 @@ export default function App() {
             <button className="secondary-button" onClick={() => { setShowSkills(true); setShowVoice(false); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowFiles(false); loadSkills(); }}>Utvidelser</button>
           </div>
         </section>
+        <AIProviderPanel provider={aiProvider} onProviderChange={setAiProvider} model={aiModel} onModelChange={setAiModel} />
         <PcControlPanel />
         <AgentAutomationPanel />
         {showVoice && <section className="models-card">
