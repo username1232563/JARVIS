@@ -76,6 +76,7 @@ On Windows, **Les opp** under an assistant reply uses the installed Windows SAPI
 - `POST /api/chat/stream` — streamed chat; accepts an optional AI provider selection.
 - `GET /api/ai/providers`, `POST /api/ai/providers/select`, `PUT/DELETE /api/ai/providers/claude-key` — AI provider status, selection and secure Claude key management.
 - `GET /api/models`, `GET /api/models/runtime`, `POST /api/models/pull`, `POST /api/models/active` — local model management.
+- `GET /api/models/jarvis/status`, `POST /api/models/jarvis/create` — build and activate the local JARVIS model from an installed Ollama base model.
 - `GET /api/voice/voices`, `POST /api/voice/selection`, `POST /api/voice/speak` — local Windows voice output.\n- `GET /api/voice/voicestudio/status`, `POST /api/voice/voicestudio/settings`, `POST /api/voice/voicestudio/speak` — optional VoiceStudio loopback bridge.
 - `GET /api/memory/search`, `POST /api/memory/{id}/metadata` — search, tag and pin memory notes.
 - `GET /api/extensions/catalog` — extension catalogue and implementation status.
