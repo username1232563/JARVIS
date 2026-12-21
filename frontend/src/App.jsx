@@ -68,6 +68,13 @@ export default function App() {
   const [voices, setVoices] = useState([]);
   const [selectedVoice, setSelectedVoice] = useState("");
   const [voiceStatusMessage, setVoiceStatusMessage] = useState("");
+  const [voiceInputStatus, setVoiceInputStatus] = useState("Klargjør lokal talegjenkjenning…");
+  const [voiceInputInfo, setVoiceInputInfo] = useState(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const mediaRecorderRef = useRef(null);
+  const recordingStreamRef = useRef(null);
+  const recordingTimeoutRef = useRef(null);
   const [memorySearchQuery, setMemorySearchQuery] = useState("");
   const [extensionCatalog, setExtensionCatalog] = useState([]);
   const [extensionQuery, setExtensionQuery] = useState("");
@@ -102,6 +109,73 @@ export default function App() {
     } catch (error) { setVoiceStatusMessage(error.message); }
   }
 
+  async function loadVoiceInputStatus() {
+    try {
+      const response = await fetch(API + "/api/voice/input/status");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke hente mikrofonstatus");
+      setVoiceInputInfo(data);
+      setVoiceInputStatus(data.model_downloaded ? "Norsk og engelsk talegjenkjenning er klar offline." : "Første bruk laster ned en lokal talemodell på omtrent 145 MB. Etterpå fungerer den offline.");
+    } catch (error) {
+      setVoiceInputStatus(error.message);
+    }
+  }
+
+  async function startVoiceCapture() {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setVoiceInputStatus("Denne enheten eller nettleseren støtter ikke lokal mikrofonopptak.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      recordingStreamRef.current = stream;
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      const chunks = [];
+      recorder.ondataavailable = (event) => { if (event.data?.size) chunks.push(event.data); };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        recordingStreamRef.current = null;
+        mediaRecorderRef.current = null;
+        setIsRecording(false);
+        if (recordingTimeoutRef.current) window.clearTimeout(recordingTimeoutRef.current);
+        if (!chunks.length) { setVoiceInputStatus("Jeg fikk ikke noe lyd. Prøv igjen."); return; }
+        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        const form = new FormData();
+        form.append("file", blob, recorder.mimeType.includes("mp4") ? "jarvis-audio.mp4" : "jarvis-audio.webm");
+        setIsTranscribing(true);
+        setVoiceInputStatus("Gjør tale om til tekst lokalt på PC-en…");
+        try {
+          const response = await fetch(API + "/api/voice/transcribe", { method: "POST", body: form });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.detail || "Kunne ikke tolke talen.");
+          setMessage((current) => current ? current + " " + data.text : data.text);
+          const language = data.language === "no" ? "norsk" : data.language === "en" ? "engelsk" : (data.language || "ukjent språk");
+          setVoiceInputStatus("Tale gjenkjent (" + language + "). Teksten er lagt i meldingsfeltet.");
+          loadVoiceInputStatus();
+        } catch (error) {
+          setVoiceInputStatus(error.message);
+        } finally {
+          setIsTranscribing(false);
+        }
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+      setVoiceInputStatus("JARVIS lytter. Trykk Stopp når du er ferdig.");
+      recordingTimeoutRef.current = window.setTimeout(() => {
+        if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
+      }, 45000);
+    } catch (error) {
+      setVoiceInputStatus(error.name === "NotAllowedError" ? "Mikrofontilgang ble avslått. Tillat mikrofon for JARVIS i Windows." : "Kunne ikke starte mikrofonen: " + error.message);
+    }
+  }
+
+  function stopVoiceCapture() {
+    if (recordingTimeoutRef.current) window.clearTimeout(recordingTimeoutRef.current);
+    if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
+  }
+
   async function chooseVoice(voiceId) {
     try {
       const response = await fetch(API + "/api/voice/selection", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice_id: voiceId }) });
@@ -125,7 +199,7 @@ export default function App() {
     } catch (error) { setMemoryStatus(error.message); }
   }
 
-  useEffect(() => { refreshModels(); loadMemory(); loadTasks(); loadVoices(); loadDashboard(); }, []);
+  useEffect(() => { refreshModels(); loadMemory(); loadTasks(); loadVoices(); loadVoiceInputStatus(); loadDashboard(); }, []);
   useEffect(() => {
     const timer = window.setInterval(loadDashboard, 30000);
     return () => window.clearInterval(timer);
@@ -455,6 +529,11 @@ export default function App() {
       const handleLine = (line) => {
         if (!line.trim()) return;        const event = JSON.parse(line);
         if (event.error) throw new Error(event.error);
+        if (event.task) {
+          setTasks((items) => [event.task, ...items.filter((item) => item.id !== event.task.id)]);
+          setDashboardTasks((items) => [event.task, ...items.filter((item) => item.id !== event.task.id)]);
+          setTaskStatus("JARVIS foreslo en PC-handling. Godkjenn den under Oppgaver før den utføres.");
+        }
         if (typeof event.token === "string") {
           if (firstTokenAt === null) firstTokenAt = performance.now();
           accumulated += event.token;
@@ -568,7 +647,13 @@ export default function App() {
         </section>
         {showVoice && <section className="models-card">
           <div className="section-heading"><div><span className="eyebrow">VOICE ENGINE · LOKALT</span><h2>JARVIS-stemme</h2></div><button className="secondary-button" onClick={loadVoices}>Oppdater</button></div>
-          <p className="muted">Velg en stemme som allerede er installert i Windows. Lyd behandles lokalt og lastes ikke opp.</p>
+          <div className="voice-input-card">
+            <div><strong>Mikrofon · Norsk og engelsk</strong><small>{voiceInputInfo?.model_downloaded ? "Lokal modell installert" : "Lokal modell lastes ned ved første bruk"}</small></div>
+            <p className="muted">Trykk for å snakke. Lyd sendes bare til JARVIS på denne PC-en, transkriberes lokalt og slettes etterpå.</p>
+            <button className={isRecording ? "delete-button" : "selected-button"} onClick={isRecording ? stopVoiceCapture : startVoiceCapture} disabled={isTranscribing}>{isRecording ? "Stopp opptak" : isTranscribing ? "Transkriberer…" : "Start mikrofon"}</button>
+            <p className="model-status">{voiceInputStatus}</p>
+          </div>
+          <p className="muted">Velg en stemme som allerede er installert i Windows. Opplesing skjer lokalt.</p>
           {voiceStatusMessage && <p className="model-status">{voiceStatusMessage}</p>}
           <div className="model-list">{voices.map((voice) => <div className="model-row" key={voice.id}><div><strong>{voice.name}</strong><small>{voice.language || "Windows SAPI-stemme"}</small></div><button className={selectedVoice === voice.id ? "selected-button" : "secondary-button"} onClick={() => chooseVoice(voice.id)}>{selectedVoice === voice.id ? "Valgt" : "Velg stemme"}</button></div>)}{voices.length === 0 && <p className="muted">Ingen lokale stemmer tilgjengelig.</p>}</div>
         </section>}
@@ -649,7 +734,7 @@ export default function App() {
         <section className="chat-card">
           <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><div className="chat-actions"><button className="secondary-button" onClick={exportChat}>Eksporter</button><button className="secondary-button" onClick={clearChat}>Ny samtale</button><button className="model-tag model-button" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowVoice(false); }}>{activeModel}</button></div></div>
           <div className="messages" aria-live="polite">{messages.map((item, index) => <div className={`message ${item.role}`} key={index}><span className="message-label">{item.role === "user" ? "DEG" : "JARVIS"}</span><p>{item.content}</p>{item.role === "assistant" && <button className="secondary-button" type="button" onClick={async () => { try { const response = await fetch(API + "/api/voice/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: item.content.slice(0, 2500), voice_id: selectedVoice || undefined }) }); const data = await response.json(); if (!response.ok) window.alert(data.detail || "Kunne ikke starte tale."); } catch { window.alert("Kunne ikke koble til JARVIS tale."); } }}>Les opp</button>}</div>)}{busy && <div className="message assistant"><span className="message-label">JARVIS</span><p className="thinking">Tenker…</p></div>}</div>
-          <form className="composer" onSubmit={sendMessage}><input ref={chatInputRef} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Skriv en melding til JARVIS…" aria-label="Melding til JARVIS" /><button type="submit" disabled={busy || !message.trim()}>{busy ? "…" : "Send"}</button>{busy && <button type="button" className="stop-button" onClick={stopGeneration}>Stopp</button>}</form>
+          <form className="composer" onSubmit={sendMessage}><input ref={chatInputRef} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Skriv eller snakk til JARVIS…" aria-label="Melding til JARVIS" /><button type="button" className={isRecording ? "stop-button" : "secondary-button"} onClick={isRecording ? stopVoiceCapture : startVoiceCapture} disabled={busy || isTranscribing} aria-label={isRecording ? "Stopp mikrofon" : "Start mikrofon"}>{isRecording ? "Stopp mic" : isTranscribing ? "Lytter…" : "🎙"}</button><button type="submit" disabled={busy || !message.trim()}>{busy ? "…" : "Send"}</button>{busy && <button type="button" className="stop-button" onClick={stopGeneration}>Stopp</button>}</form>
           <p className="privacy-note">Samtalehistorikken lagres lokalt i nettleseren. JARVIS bruker Ollama lokalt. {responseTiming && "Første tekst: " + (responseTiming.firstTokenMs / 1000).toFixed(1) + " s · Totalt: " + (responseTiming.totalMs / 1000).toFixed(1) + " s"}</p>
         </section>
       </section>
