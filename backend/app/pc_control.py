@@ -6,10 +6,12 @@ Every action is queued and separately approved by the user.
 from .database import get_setting
 from .permissions import is_granted
 
-ALLOWED_KEYS = {
-    "enter","esc","tab","space","backspace","delete","up","down","left","right",
-    "home","end","pageup","pagedown","ctrl","alt","shift","win",
-    "a","c","v","x","z","y","s","f","t","w","r","n","p"
+ALLOWED_HOTKEYS = {
+    ("ctrl", "s"), ("ctrl", "c"), ("ctrl", "v"), ("ctrl", "x"),
+    ("ctrl", "z"), ("ctrl", "y"), ("ctrl", "a"), ("ctrl", "f"),
+    ("ctrl", "t"), ("ctrl", "w"), ("ctrl", "l"),
+    ("ctrl", "shift", "s"), ("ctrl", "shift", "t"),
+    ("alt", "tab"), ("win", "d"),
 }
 
 def status() -> dict:
@@ -70,11 +72,11 @@ def execute(action: dict) -> str:
         return f"Skrev {len(value)} tegn."
     if kind == "hotkey":
         keys = action.get("keys")
-        if not isinstance(keys, list) or not 1 <= len(keys) <= 3:
-            raise ValueError("Hurtigtasten må ha 1–3 taster.")
-        normalized = [str(key).lower() for key in keys]
-        if any(key not in ALLOWED_KEYS for key in normalized):
-            raise ValueError("Hurtigtasten inneholder en tast som ikke er tillatt.")
+        if not isinstance(keys, list) or not 2 <= len(keys) <= 3:
+            raise ValueError("Velg en hurtigtast fra den godkjente listen.")
+        normalized = tuple(str(key).lower() for key in keys)
+        if normalized not in ALLOWED_HOTKEYS:
+            raise ValueError("Denne hurtigtasten er ikke tillatt av sikkerhetsreglene.")
         pyautogui.hotkey(*normalized)
         return "Utførte hurtigtast: " + " + ".join(normalized)
     raise ValueError("Denne PC-handlingen støttes ikke.")
