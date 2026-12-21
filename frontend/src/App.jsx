@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import PcControlPanel from "./PcControlPanel.jsx";
 
 const API = "http://127.0.0.1:8000";
 
@@ -695,6 +696,7 @@ export default function App() {
             <button className="secondary-button" onClick={() => { setShowSkills(true); setShowVoice(false); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowFiles(false); loadSkills(); }}>Utvidelser</button>
           </div>
         </section>
+        <PcControlPanel />
         {showVoice && <section className="models-card">
           <div className="section-heading"><div><span className="eyebrow">VOICE ENGINE · LOKALT</span><h2>JARVIS-stemme</h2></div><button className="secondary-button" onClick={() => { loadVoices(); loadVoiceInputStatus(); }}>Oppdater</button></div>
           <div className="voice-input-card">
