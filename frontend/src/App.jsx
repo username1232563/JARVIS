@@ -654,6 +654,33 @@ export default function App() {
     finally { setPulling(false); }
   }
 
+  async function buildJarvisModel() {
+    const baseModel = activeModel && !activeModel.startsWith("jarvis-assistant:")
+      ? activeModel
+      : models.find((item) => !item.name.startsWith("jarvis-assistant:"))?.name;
+    if (!baseModel || pulling) {
+      setModelStatus("Last ned eller velg en grunnmodell først.");
+      return;
+    }
+    setPulling(true); setProgress(0); setModelStatus("Bygger din lokale JARVIS-modell fra " + baseModel + "…");
+    try {
+      const response = await fetch(API + "/api/models/jarvis/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ base_model: baseModel })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke bygge JARVIS-modellen.");
+      setProgress(100);
+      setModelStatus("JARVIS AI er bygget og valgt. Grunnmodell: " + data.base_model);
+      await refreshModels();
+    } catch (error) {
+      setModelStatus("Feil: " + error.message);
+    } finally {
+      setPulling(false);
+    }
+  }
+
   async function removeModel(name) {
     if (!window.confirm(`Vil du slette modellen ${name} fra PC-en?`)) return;
     try {
@@ -791,6 +818,10 @@ export default function App() {
         {showModels && <section className="models-card">
           <div className="section-heading"><div><span className="eyebrow">OLLAMA</span><h2>AI-modeller</h2></div><button className="secondary-button" onClick={refreshModels}>Oppdater</button></div>
           <p className="muted">Last ned modeller direkte til Ollama på denne PC-en. Store modeller kan bruke mye lagringsplass og minne.</p>
+          <div className="jarvis-model-builder">
+            <div><span className="eyebrow">DIN EGEN MODELL</span><h3>JARVIS AI</h3><p>Bygg en egen lokal JARVIS-modell basert på en installert Ollama-modell. Den får JARVIS sin rolle, oppgaveforståelse og sikkerhetsregler, og kobles til PC-verktøyene gjennom JARVIS sitt godkjenningssystem.</p><small>Dette er en tilpasset modellprofil, ikke en grunnmodell trent fra bunnen av. Grunnmodellens vekter gjenbrukes lokalt.</small></div>
+            <button className="selected-button" onClick={buildJarvisModel} disabled={pulling || (!models.some((item) => !item.name.startsWith("jarvis-assistant:")))}>{pulling ? "Bygger…" : models.some((item) => item.name.startsWith("jarvis-assistant:")) ? "Bygg JARVIS AI på nytt" : "Bygg JARVIS AI"}</button>
+          </div>
           <p className="muted">Kjører nå: {runningModels.length ? runningModels.map((model) => model.name).join(", ") : "Ingen modell rapportert som aktiv i Ollama."}</p>
           <form className="model-form" onSubmit={downloadModel}><input value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder="Modellnavn, f.eks. llama3.2:3b" aria-label="Modellnavn" /><button type="submit" disabled={pulling || !modelName.trim()}>{pulling ? "Laster ned…" : "Last ned"}</button></form>
           {pulling && <div className="progress-track"><div className="progress-fill" style={{ width: `${progress}%` }} /></div>}
