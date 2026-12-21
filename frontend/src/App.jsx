@@ -70,6 +70,11 @@ export default function App() {
   const [memorySearchQuery, setMemorySearchQuery] = useState("");
   const [extensionCatalog, setExtensionCatalog] = useState([]);
   const [runningModels, setRunningModels] = useState([]);
+  const [dashboardHealth, setDashboardHealth] = useState(null);
+  const [dashboardTasks, setDashboardTasks] = useState([]);
+  const [dashboardSkills, setDashboardSkills] = useState([]);
+  const [dashboardSystem, setDashboardSystem] = useState(null);
+  const [dashboardStatus, setDashboardStatus] = useState("");
 
   async function refreshModels() {
     try {
@@ -117,7 +122,42 @@ export default function App() {
     } catch (error) { setMemoryStatus(error.message); }
   }
 
-  useEffect(() => { refreshModels(); loadMemory(); loadTasks(); loadVoices(); }, []);
+  useEffect(() => { refreshModels(); loadMemory(); loadTasks(); loadVoices(); loadDashboard(); }, []);
+  useEffect(() => {
+    const timer = window.setInterval(loadDashboard, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  async function loadDashboard() {
+    setDashboardStatus("");
+    const [healthResult, runtimeResult, tasksResult, skillsResult, catalogResult] = await Promise.allSettled([
+      fetch(API + "/api/health").then((response) => response.json()),
+      fetch(API + "/api/models/runtime").then((response) => response.ok ? response.json() : null),
+      fetch(API + "/api/tasks").then((response) => response.ok ? response.json() : null),
+      fetch(API + "/api/skills").then((response) => response.ok ? response.json() : null),
+      fetch(API + "/api/extensions/catalog").then((response) => response.ok ? response.json() : null)
+    ]);
+    if (healthResult.status === "fulfilled") setDashboardHealth(healthResult.value);
+    if (runtimeResult.status === "fulfilled" && runtimeResult.value) setRunningModels(runtimeResult.value.running || []);
+    if (tasksResult.status === "fulfilled" && tasksResult.value) setDashboardTasks(tasksResult.value.tasks || []);
+    if (skillsResult.status === "fulfilled" && skillsResult.value) {
+      const available = skillsResult.value.skills || [];
+      setDashboardSkills(available);
+      if (available.some((skill) => skill.id === "pc_status" && skill.enabled)) {
+        try {
+          const response = await fetch(API + "/api/system/status");
+          const data = await response.json();
+          if (response.ok) setDashboardSystem(data);
+          else setDashboardStatus(data.detail || "PC-status er ikke tilgjengelig.");
+        } catch { setDashboardStatus("Kunne ikke hente PC-status."); }
+      } else {
+        setDashboardSystem(null);
+      }
+    }
+    if (catalogResult.status === "fulfilled" && catalogResult.value) setExtensionCatalog(catalogResult.value.extensions || []);
+  }
+
+
   useEffect(() => {
     const saveTimer = window.setTimeout(() => {
       try { localStorage.setItem("jarvis-chat-history", JSON.stringify(messages.slice(-100))); }
@@ -476,9 +516,9 @@ export default function App() {
       <aside className="sidebar">
         <div className="brand"><span className="brand-mark">J</span><div><strong>JARVIS</strong><small>PERSONAL AI</small></div></div>
         <div className="nav-label">ARBEIDSOMRÅDE</div>
-        <button className="nav-item active">⌂ <span>Oversikt</span></button>
-        <button className="nav-item" onClick={() => { setShowSystem(!showSystem); setShowModels(false); setShowMemory(false); setShowVoice(false); setShowTasks(false); setShowSkills(false); setShowVoice(false); setShowFiles(false); setShowVoice(false); loadSystemStatus(); }}>▥ <span>PC-status</span></button>
-        <button className="nav-item" onClick={() => { setShowVoice(!showVoice); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowVoice(false); setShowTasks(false); setShowSkills(false); setShowVoice(false); setShowFiles(false); loadVoices(); }}>♫ <span>Stemme</span></button>
+        <button className={"nav-item" + (![showSystem,showVoice,showModels,showMemory,showTasks,showSkills,showFiles].some(Boolean) ? " active" : "")} onClick={() => { setShowSystem(false); setShowVoice(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); loadDashboard(); }}>⌂ <span>Oversikt</span></button>
+        <button className={"nav-item" + (showSystem ? " active" : "")} onClick={() => { const next = !showSystem; setShowSystem(next); setShowModels(false); setShowMemory(false); setShowVoice(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); if (next) loadSystemStatus(); }}>▥ <span>PC-status</span></button>
+        <button className={"nav-item" + (showVoice ? " active" : "")} onClick={() => { const next = !showVoice; setShowVoice(next); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); if (next) loadVoices(); }}>♫ <span>Stemme</span></button>
         <button className="nav-item" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowVoice(false); setShowSkills(false); setShowFiles(false); setShowVoice(false); setShowSystem(false); }}>◈ <span>AI-modeller</span></button>
         <button className="nav-item" onClick={() => { setShowMemory(!showMemory); setShowModels(false); setShowTasks(false); setShowSkills(false); setShowVoice(false); setShowFiles(false); setShowSystem(false); setShowVoice(false); loadMemory(); }}>✧ <span>Hukommelse</span></button>
         <button className="nav-item" onClick={() => { setShowTasks(!showTasks); setShowModels(false); setShowMemory(false); setShowVoice(false); setShowSkills(false); setShowFiles(false); setShowVoice(false); setShowSystem(false); loadTasks(); loadApprovedApps(); loadApprovedFolders(); }}>✓ <span>Oppgaver</span></button>
@@ -489,6 +529,24 @@ export default function App() {
       </aside>
       <section className="main-panel">
         <header className="topbar"><div><span className="eyebrow">PERSONLIG ASSISTENT</span><h1>Kontrollsenter</h1></div><div className="connection"><span className="status-dot" />{status}</div></header>
+        <section className="command-center">
+          <div className="command-heading"><div><span className="eyebrow">JARVIS COMMAND CENTER</span><h2>God dag. Hva skal vi få gjort?</h2><p>En samlet oversikt over AI, PC-en og aktivitetene dine.</p></div><button className="secondary-button" onClick={() => { refreshModels(); loadDashboard(); }}>Oppdater oversikt</button></div>
+          <div className="command-grid">
+            <article className="command-tile"><span>AI-MODELL</span><strong>{activeModel}</strong><small>{dashboardHealth?.ollama === "connected" ? "Ollama tilkoblet" : "Ollama ikke tilkoblet"}</small></article>
+            <article className="command-tile"><span>MODELLER I MINNET</span><strong>{runningModels.length}</strong><small>{runningModels.map((model) => model.name).join(", ") || "Ingen aktive modeller rapportert"}</small></article>
+            <article className="command-tile"><span>VENTER PÅ GODKJENNING</span><strong>{dashboardTasks.filter((task) => task.status === "awaiting_approval").length}</strong><small>{dashboardTasks.length} nylige oppgaver</small></article>
+            <article className="command-tile"><span>UTVIDELSER</span><strong>{extensionCatalog.filter((item) => item.status === "implemented").length} / {extensionCatalog.length}</strong><small>{dashboardSkills.filter((skill) => skill.enabled).length} ferdigheter aktivert</small></article>
+          </div>
+          {dashboardSystem && <div className="command-system"><span>PC</span><strong>CPU {dashboardSystem.cpu_percent}%</strong><strong>RAM {dashboardSystem.memory.percent}%</strong><strong>Disk {dashboardSystem.disk.percent}%</strong><strong>{dashboardSystem.gpu ? "GPU " + dashboardSystem.gpu.utilization_percent + "%" : "GPU ikke tilgjengelig"}</strong></div>}
+          {dashboardStatus && <p className="model-status">{dashboardStatus}</p>}
+          <div className="command-quick-actions">
+            <button className="secondary-button" onClick={clearChat}>Ny samtale</button>
+            <button className="secondary-button" onClick={() => { setShowVoice(true); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); loadVoices(); }}>Stemme</button>
+            <button className="secondary-button" onClick={() => { setShowSystem(true); setShowVoice(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); loadSystemStatus(); }}>PC-status</button>
+            <button className="secondary-button" onClick={() => { setShowTasks(true); setShowVoice(false); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowSkills(false); setShowFiles(false); loadTasks(); loadApprovedApps(); loadApprovedFolders(); }}>Oppgaver</button>
+            <button className="secondary-button" onClick={() => { setShowSkills(true); setShowVoice(false); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowFiles(false); loadSkills(); }}>Utvidelser</button>
+          </div>
+        </section>
         {showVoice && <section className="models-card">
           <div className="section-heading"><div><span className="eyebrow">VOICE ENGINE · LOKALT</span><h2>JARVIS-stemme</h2></div><button className="secondary-button" onClick={loadVoices}>Oppdater</button></div>
           <p className="muted">Velg en stemme som allerede er installert i Windows. Lyd behandles lokalt og lastes ikke opp.</p>
@@ -562,7 +620,7 @@ export default function App() {
           {modelStatus && <p className="model-status">{modelStatus}{pulling ? ` · ${progress}%` : ""}</p>}
           <div className="model-list">{models.map((model) => <div className="model-row" key={model.digest || model.name}><div><strong>{model.name}</strong><small>{model.details?.parameter_size || "Modell"} · {model.size ? `${(model.size / 1e9).toFixed(1)} GB` : ""}</small></div><div className="model-actions"><button className={activeModel === model.name ? "selected-button" : "secondary-button"} onClick={() => chooseModel(model.name)}>{activeModel === model.name ? "Aktiv" : "Bruk modell"}</button><button className="delete-button" onClick={() => removeModel(model.name)} disabled={activeModel === model.name}>Slett</button></div></div>)}{models.length === 0 && <p className="muted">Ingen modeller funnet. Sjekk at Ollama kjører.</p>}</div>
         </section>}
-        <section className="welcome-card"><div><span className="eyebrow">JARVIS CORE · VERSJON 0.3</span><h2>Hva skal vi få gjort?</h2><p>Din lokale AI-assistent. Bygges ut med modeller, hukommelse og verktøy.</p></div><div className="orb"><span /></div></section>
+        <section className="welcome-card"><div><span className="eyebrow">JARVIS CORE · VERSJON 0.4</span><h2>Hva skal vi få gjort?</h2><p>Din lokale AI-assistent. Bygges ut med modeller, hukommelse og verktøy.</p></div><div className="orb"><span /></div></section>
         <section className="chat-card">
           <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><div className="chat-actions"><button className="secondary-button" onClick={exportChat}>Eksporter</button><button className="secondary-button" onClick={clearChat}>Ny samtale</button><button className="model-tag model-button" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowVoice(false); }}>{activeModel}</button></div></div>
           <div className="messages" aria-live="polite">{messages.map((item, index) => <div className={`message ${item.role}`} key={index}><span className="message-label">{item.role === "user" ? "DEG" : "JARVIS"}</span><p>{item.content}</p>{item.role === "assistant" && <button className="secondary-button" type="button" onClick={async () => { try { const response = await fetch(API + "/api/voice/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: item.content.slice(0, 2500), voice_id: selectedVoice || undefined }) }); const data = await response.json(); if (!response.ok) window.alert(data.detail || "Kunne ikke starte tale."); } catch { window.alert("Kunne ikke koble til JARVIS tale."); } }}>Les opp</button>}</div>)}{busy && <div className="message assistant"><span className="message-label">JARVIS</span><p className="thinking">Tenker…</p></div>}</div>
