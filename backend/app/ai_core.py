@@ -125,7 +125,10 @@ def _codex_reply_sync(message: str, history: list[dict] | None, model: str | Non
     executable = shutil.which("codex")
     if not executable:
         raise RuntimeError("Codex CLI er ikke installert på denne PC-en.")
-    status = subprocess.run([executable,"login","status"],capture_output=True,text=True,timeout=8,check=False,shell=False)
+    try:
+        status = subprocess.run([executable,"login","status"],capture_output=True,text=True,timeout=8,check=False,shell=False)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("Kontroll av Codex-innlogging tok for lang tid.") from exc
     if status.returncode != 0:
         raise RuntimeError("Codex er ikke logget inn. Logg inn i Codex CLI først.")
     transcript = []
@@ -141,7 +144,10 @@ def _codex_reply_sync(message: str, history: list[dict] | None, model: str | Non
         if model:
             args.extend(["--model",model[:120]])
         args.append(prompt)
-        result=subprocess.run(args,cwd=workdir,capture_output=True,text=True,timeout=180,check=False,shell=False)
+        try:
+            result=subprocess.run(args,cwd=workdir,capture_output=True,text=True,timeout=180,check=False,shell=False)
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError("Codex brukte for lang tid på å svare.") from exc
     if result.returncode != 0:
         detail=(result.stderr or result.stdout or "Codex kunne ikke fullføre oppgaven.")[-700:]
         raise RuntimeError("Codex-feil: "+detail)
@@ -179,3 +185,38 @@ async def stream_reply(message: str, history: list[dict] | None = None, provider
         return
     # Cloud providers currently return a complete answer; the UI still receives it through the same stream contract.
     yield await generate_reply(message, history, selected, model)
+
+
+async def generate_planning_reply(system_prompt: str, user_prompt: str, provider: str | None = None, model: str | None = None) -> str:
+    """Generate structured planner text through the currently selected provider."""
+    selected = provider or selected_provider()
+    if selected == "ollama":
+        response = await get_http_client().post(
+            f"{OLLAMA_URL}/api/chat",
+            json={"model":get_active_model(),"stream":False,"format":"json","keep_alive":"10m",
+                  "messages":[{"role":"system","content":system_prompt},{"role":"user","content":user_prompt}]},
+            timeout=180,
+        )
+        response.raise_for_status()
+        result = response.json().get("message",{}).get("content","")
+        if not isinstance(result,str) or not result.strip():
+            raise RuntimeError("Ollama returnerte ingen plan.")
+        return result.strip()
+    if selected == "claude":
+        key = _claude_key()
+        if not key:
+            raise RuntimeError("Claude er ikke koblet til. Legg inn en Claude API-nøkkel i AI Core.")
+        response = await get_http_client().post(
+            "https://api.anthropic.com/v1/messages",
+            headers={"x-api-key":key,"anthropic-version":ANTHROPIC_VERSION,"content-type":"application/json"},
+            json={"model":(model or DEFAULT_CLAUDE_MODEL)[:120],"max_tokens":1800,"system":system_prompt,
+                  "messages":[{"role":"user","content":user_prompt[:6000]}]},
+            timeout=httpx.Timeout(90,connect=10),
+        )
+        response.raise_for_status()
+        blocks=response.json().get("content",[])
+        result="\\n".join(block.get("text","") for block in blocks if block.get("type")=="text").strip()
+        if not result:
+            raise RuntimeError("Claude returnerte ingen plan.")
+        return result
+    return await asyncio.to_thread(_codex_reply_sync, system_prompt+"\\n\\n"+user_prompt, [], model)
