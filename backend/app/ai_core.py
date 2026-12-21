@@ -14,7 +14,7 @@ from typing import AsyncIterator
 import httpx
 
 from .database import get_setting, set_setting
-from .ollama_client import OLLAMA_URL, get_active_model, get_http_client, generate_reply as ollama_reply, stream_reply as ollama_stream
+from .ollama_client import OLLAMA_URL, get_active_model, set_active_model, get_http_client, generate_reply as ollama_reply, stream_reply as ollama_stream, JARVIS_MODEL_SYSTEM_PROMPT
 
 SERVICE_NAME = "JARVIS"
 VALID_PROVIDERS = {"ollama", "claude", "codex"}
@@ -164,6 +164,46 @@ def _codex_reply_sync(message: str, history: list[dict] | None, model: str | Non
     if not text:
         raise RuntimeError("Codex returnerte ikke et lesbart svar.")
     return text
+
+
+JARVIS_MODEL_NAME = "jarvis-assistant:latest"
+
+
+async def create_jarvis_model(base_model: str | None = None) -> dict:
+    """Create the named JARVIS Ollama model from an already-installed base model."""
+    base = (base_model or get_active_model()).strip()
+    if not base or len(base) > 120 or any(ch.isspace() for ch in base):
+        raise ValueError("Ugyldig grunnmodell.")
+    if base.split(":")[0] == "jarvis-assistant":
+        raise ValueError("Velg en annen grunnmodell enn JARVIS-modellen.")
+    response = await get_http_client().post(
+        f"{OLLAMA_URL}/api/create",
+        json={
+            "model": JARVIS_MODEL_NAME,
+            "from": base,
+            "system": JARVIS_MODEL_SYSTEM_PROMPT,
+            "parameters": {"temperature": 0.25, "num_ctx": 8192},
+            "messages": [
+                {"role": "user", "content": "Hva gjør du når jeg ber deg utføre en handling på PC-en?"},
+                {"role": "assistant", "content": "Jeg lager en konkret plan gjennom JARVIS sine godkjente verktøy. Jeg utfører ikke handlinger uten nødvendige tillatelser og godkjenning."},
+                {"role": "user", "content": "Kan du si at du har slettet en fil hvis du bare har foreslått det?"},
+                {"role": "assistant", "content": "Nei. Jeg rapporterer bare handlinger som et JARVIS-verktøy faktisk har fullført."},
+            ],
+            "stream": False,
+        },
+        timeout=httpx.Timeout(900.0, connect=5.0),
+    )
+    response.raise_for_status()
+    set_active_model(JARVIS_MODEL_NAME)
+    return {"name": JARVIS_MODEL_NAME, "base_model": base, "status": "created", "active": True}
+
+
+async def jarvis_model_status() -> dict:
+    response = await get_http_client().get(f"{OLLAMA_URL}/api/tags", timeout=httpx.Timeout(15, connect=3))
+    response.raise_for_status()
+    models = [item.get("name", "") for item in response.json().get("models", [])]
+    installed = any(name == JARVIS_MODEL_NAME or name.startswith("jarvis-assistant:") for name in models)
+    return {"name": JARVIS_MODEL_NAME, "installed": installed, "active": get_active_model() == JARVIS_MODEL_NAME, "base_model": get_active_model() if installed else None}
 
 
 async def generate_reply(message: str, history: list[dict] | None = None, provider: str | None = None, model: str | None = None) -> str:
