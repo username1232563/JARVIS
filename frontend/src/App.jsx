@@ -68,6 +68,10 @@ export default function App() {
   const [voices, setVoices] = useState([]);
   const [selectedVoice, setSelectedVoice] = useState("");
   const [voiceStatusMessage, setVoiceStatusMessage] = useState("");
+  const [voiceStudioStatus, setVoiceStudioStatus] = useState(null);
+  const [voiceStudioProfile, setVoiceStudioProfile] = useState("");
+  const [voiceStudioEnabled, setVoiceStudioEnabled] = useState(false);
+  const [voiceStudioMessage, setVoiceStudioMessage] = useState("");
   const [voiceInputStatus, setVoiceInputStatus] = useState("Klargjør lokal talegjenkjenning…");
   const [voiceInputInfo, setVoiceInputInfo] = useState(null);
   const [isRecording, setIsRecording] = useState(false);
@@ -107,6 +111,52 @@ export default function App() {
       setSelectedVoice(data.selected_voice || "");
       setVoiceStatusMessage((data.voices || []).length ? "Lokale Windows-stemmer er klare." : "Ingen Windows-stemmer ble funnet.");
     } catch (error) { setVoiceStatusMessage(error.message); }
+  }
+
+  async function loadVoiceStudio() {
+    try {
+      const response = await fetch(API + "/api/voice/voicestudio/status");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke hente VoiceStudio-status");
+      setVoiceStudioStatus(data);
+      setVoiceStudioProfile(data.profile_id || "");
+      setVoiceStudioEnabled(Boolean(data.enabled));
+      setVoiceStudioMessage(data.available ? "VoiceStudio er tilkoblet lokalt." : "VoiceStudio er ikke startet eller installert ennå.");
+    } catch (error) {
+      setVoiceStudioMessage(error.message);
+    }
+  }
+
+  async function saveVoiceStudioSettings() {
+    try {
+      const response = await fetch(API + "/api/voice/voicestudio/settings", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile_id: voiceStudioProfile, enabled: voiceStudioEnabled })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kunne ikke lagre VoiceStudio-oppsett");
+      setVoiceStudioMessage("VoiceStudio-oppsettet er lagret.");
+      await loadVoiceStudio();
+    } catch (error) {
+      setVoiceStudioMessage(error.message);
+    }
+  }
+
+  async function speakWithVoiceStudio(text) {
+    const response = await fetch(API + "/api/voice/voicestudio/speak", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text.slice(0, 2500) })
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.detail || "VoiceStudio kunne ikke lage lyd.");
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audio.onended = () => URL.revokeObjectURL(url);
+    audio.onerror = () => URL.revokeObjectURL(url);
+    await audio.play();
   }
 
   async function loadVoiceInputStatus() {
@@ -616,7 +666,7 @@ export default function App() {
         <div className="nav-label">ARBEIDSOMRÅDE</div>
         <button className={"nav-item" + (![showSystem,showVoice,showModels,showMemory,showTasks,showSkills,showFiles].some(Boolean) ? " active" : "")} onClick={() => { setShowSystem(false); setShowVoice(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); loadDashboard(); }}>⌂ <span>Oversikt</span></button>
         <button className={"nav-item" + (showSystem ? " active" : "")} onClick={() => { const next = !showSystem; setShowSystem(next); setShowModels(false); setShowMemory(false); setShowVoice(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); if (next) loadSystemStatus(); }}>▥ <span>PC-status</span></button>
-        <button className={"nav-item" + (showVoice ? " active" : "")} onClick={() => { const next = !showVoice; setShowVoice(next); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); if (next) loadVoices(); }}>♫ <span>Stemme</span></button>
+        <button className={"nav-item" + (showVoice ? " active" : "")} onClick={() => { const next = !showVoice; setShowVoice(next); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); if (next) { loadVoices(); loadVoiceStudio(); } }}>♫ <span>Stemme</span></button>
         <button className="nav-item" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowVoice(false); setShowSkills(false); setShowFiles(false); setShowVoice(false); setShowSystem(false); }}>◈ <span>AI-modeller</span></button>
         <button className="nav-item" onClick={() => { setShowMemory(!showMemory); setShowModels(false); setShowTasks(false); setShowSkills(false); setShowVoice(false); setShowFiles(false); setShowSystem(false); setShowVoice(false); loadMemory(); }}>✧ <span>Hukommelse</span></button>
         <button className="nav-item" onClick={() => { setShowTasks(!showTasks); setShowModels(false); setShowMemory(false); setShowVoice(false); setShowSkills(false); setShowFiles(false); setShowVoice(false); setShowSystem(false); loadTasks(); loadApprovedApps(); loadApprovedFolders(); }}>✓ <span>Oppgaver</span></button>
@@ -639,7 +689,7 @@ export default function App() {
           {dashboardStatus && <p className="model-status">{dashboardStatus}</p>}
           <div className="command-quick-actions">
             <button className="secondary-button" onClick={clearChat}>Ny samtale</button>
-            <button className="secondary-button" onClick={() => { setShowVoice(true); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); loadVoices(); }}>Stemme</button>
+            <button className="secondary-button" onClick={() => { setShowVoice(true); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); loadVoices(); loadVoiceStudio(); }}>Stemme</button>
             <button className="secondary-button" onClick={() => { setShowSystem(true); setShowVoice(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowFiles(false); loadSystemStatus(); }}>PC-status</button>
             <button className="secondary-button" onClick={() => { setShowTasks(true); setShowVoice(false); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowSkills(false); setShowFiles(false); loadTasks(); loadApprovedApps(); loadApprovedFolders(); }}>Oppgaver</button>
             <button className="secondary-button" onClick={() => { setShowSkills(true); setShowVoice(false); setShowSystem(false); setShowModels(false); setShowMemory(false); setShowTasks(false); setShowFiles(false); loadSkills(); }}>Utvidelser</button>
@@ -652,6 +702,15 @@ export default function App() {
             <p className="muted">Trykk for å snakke. Lyd sendes bare til JARVIS på denne PC-en, transkriberes lokalt og slettes etterpå.</p>
             <button className={isRecording ? "delete-button" : "selected-button"} onClick={isRecording ? stopVoiceCapture : startVoiceCapture} disabled={isTranscribing}>{isRecording ? "Stopp opptak" : isTranscribing ? "Transkriberer…" : "Start mikrofon"}</button>
             <p className="model-status">{voiceInputStatus}</p>
+          </div>
+          <div className="voice-input-card">
+            <div><strong>VoiceStudio · Stemme-kloning</strong><small>{voiceStudioStatus?.available ? "Lokal API tilkoblet · 127.0.0.1:3900" : "Venter på VoiceStudio · 127.0.0.1:3900"}</small></div>
+            <p className="muted">Lagre først en stemmeprofil i VoiceStudio. Lim deretter inn profil-ID-en her for å bruke stemmen når JARVIS leser opp svar. Bruk bare din egen stemme eller en stemme du har tydelig tillatelse til å bruke.</p>
+            <div className="model-form"><input value={voiceStudioProfile} onChange={(e) => setVoiceStudioProfile(e.target.value)} placeholder="VoiceStudio-profil-ID" aria-label="VoiceStudio-profil-ID" /></div>
+            <label className="voice-provider-toggle"><input type="checkbox" checked={voiceStudioEnabled} onChange={(e) => setVoiceStudioEnabled(e.target.checked)} /> Bruk VoiceStudio som JARVIS-stemme</label>
+            <div className="model-actions"><button className="secondary-button" onClick={loadVoiceStudio}>Sjekk tilkobling</button><button className="selected-button" onClick={saveVoiceStudioSettings}>Lagre stemmevalg</button></div>
+            {voiceStudioMessage && <p className="model-status">{voiceStudioMessage}</p>}
+            <small>VoiceStudio må installeres og startes separat. JARVIS inkluderer ikke programmet eller stemmemodellene.</small>
           </div>
           <p className="muted">Velg en stemme som allerede er installert i Windows. Opplesing skjer lokalt.</p>
           {voiceStatusMessage && <p className="model-status">{voiceStatusMessage}</p>}
@@ -733,7 +792,7 @@ export default function App() {
         <section className="welcome-card"><div><span className="eyebrow">JARVIS CORE · VERSJON 0.4</span><h2>Hva skal vi få gjort?</h2><p>Din lokale AI-assistent. Bygges ut med modeller, hukommelse og verktøy.</p></div><div className="orb"><span /></div></section>
         <section className="chat-card">
           <div className="section-heading"><div><span className="eyebrow">SAMTALE</span><h2>Snakk med JARVIS</h2></div><div className="chat-actions"><button className="secondary-button" onClick={exportChat}>Eksporter</button><button className="secondary-button" onClick={clearChat}>Ny samtale</button><button className="model-tag model-button" onClick={() => { setShowModels(!showModels); setShowMemory(false); setShowTasks(false); setShowSkills(false); setShowVoice(false); }}>{activeModel}</button></div></div>
-          <div className="messages" aria-live="polite">{messages.map((item, index) => <div className={`message ${item.role}`} key={index}><span className="message-label">{item.role === "user" ? "DEG" : "JARVIS"}</span><p>{item.content}</p>{item.role === "assistant" && <button className="secondary-button" type="button" onClick={async () => { try { const response = await fetch(API + "/api/voice/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: item.content.slice(0, 2500), voice_id: selectedVoice || undefined }) }); const data = await response.json(); if (!response.ok) window.alert(data.detail || "Kunne ikke starte tale."); } catch { window.alert("Kunne ikke koble til JARVIS tale."); } }}>Les opp</button>}</div>)}{busy && <div className="message assistant"><span className="message-label">JARVIS</span><p className="thinking">Tenker…</p></div>}</div>
+          <div className="messages" aria-live="polite">{messages.map((item, index) => <div className={`message ${item.role}`} key={index}><span className="message-label">{item.role === "user" ? "DEG" : "JARVIS"}</span><p>{item.content}</p>{item.role === "assistant" && <button className="secondary-button" type="button" onClick={async () => { try { if (voiceStudioEnabled) { await speakWithVoiceStudio(item.content); } else { const response = await fetch(API + "/api/voice/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: item.content.slice(0, 2500), voice_id: selectedVoice || undefined }) }); const data = await response.json(); if (!response.ok) throw new Error(data.detail || "Kunne ikke starte tale."); } } catch (error) { window.alert(error.message || "Kunne ikke koble til JARVIS tale."); } }}>Les opp</button>}</div>)}{busy && <div className="message assistant"><span className="message-label">JARVIS</span><p className="thinking">Tenker…</p></div>}</div>
           <form className="composer" onSubmit={sendMessage}><input ref={chatInputRef} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Skriv eller snakk til JARVIS…" aria-label="Melding til JARVIS" /><button type="button" className={isRecording ? "stop-button" : "secondary-button"} onClick={isRecording ? stopVoiceCapture : startVoiceCapture} disabled={busy || isTranscribing} aria-label={isRecording ? "Stopp mikrofon" : "Start mikrofon"}>{isRecording ? "Stopp mic" : isTranscribing ? "Lytter…" : "🎙"}</button><button type="submit" disabled={busy || !message.trim()}>{busy ? "…" : "Send"}</button>{busy && <button type="button" className="stop-button" onClick={stopGeneration}>Stopp</button>}</form>
           <p className="privacy-note">Samtalehistorikken lagres lokalt i nettleseren. JARVIS bruker Ollama lokalt. {responseTiming && "Første tekst: " + (responseTiming.firstTokenMs / 1000).toFixed(1) + " s · Totalt: " + (responseTiming.totalMs / 1000).toFixed(1) + " s"}</p>
         </section>
