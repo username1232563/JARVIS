@@ -28,15 +28,19 @@ def status() -> dict:
     }
 
 def stop() -> dict:
-    from .database import set_setting
+    from .database import set_setting, connect
     set_setting("pc_control_stopped", "1")
+    with connect() as db:
+        db.execute("INSERT INTO audit_events(event_type, target, details) VALUES(?, ?, ?)", ("pc_control.stopped", "pc_control", "Emergency stop activated"))
     return status()
 
 def resume() -> dict:
-    from .database import set_setting
+    from .database import set_setting, connect
     if not is_granted("pc_control"):
         raise PermissionError("Godkjenn Mus og tastatur før du starter PC-kontroll.")
     set_setting("pc_control_stopped", "0")
+    with connect() as db:
+        db.execute("INSERT INTO audit_events(event_type, target, details) VALUES(?, ?, ?)", ("pc_control.resumed", "pc_control", "PC control resumed by user"))
     return status()
 
 def execute(action: dict) -> str:
