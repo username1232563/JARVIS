@@ -524,6 +524,43 @@ async def capture_screen():
         raise HTTPException(status_code=503, detail="Kunne ikke hente skjermbildet: " + str(exc)[:200]) from exc
 
 
+@app.post("/api/screen/analyze")
+async def analyze_screen() -> dict:
+    if not is_granted("screen_read"):
+        raise HTTPException(status_code=403, detail="Godkjenn Skjermlesing i kontrollsenteret først.")
+    try:
+        import base64
+        import io
+        import pyautogui
+        image = await asyncio.to_thread(pyautogui.screenshot)
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG", quality=75)
+        encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+        client = get_http_client()
+        model_info = await client.post(f"{OLLAMA_URL}/api/show", json={"model":get_active_model()}, timeout=20)
+        model_info.raise_for_status()
+        capabilities = model_info.json().get("capabilities", [])
+        if "vision" not in capabilities:
+            raise HTTPException(status_code=409, detail="Aktiv modell støtter ikke bilder. Installer og velg en Ollama-visjonsmodell for skjermforståelse.")
+        response = await client.post(f"{OLLAMA_URL}/api/chat", json={
+            "model":get_active_model(),"stream":False,"keep_alive":"10m",
+            "messages":[{"role":"user","content":"Beskriv kort hva som vises på skjermen. Identifiser åpne programmer, synlige knapper og dialoger. Ikke utfør handlinger eller gjett skjult innhold.","images":[encoded]}]
+        }, timeout=120)
+        response.raise_for_status()
+        description = response.json().get("message",{}).get("content","").strip()
+        if not description:
+            raise RuntimeError("Modellen returnerte ingen skjermbeskrivelse.")
+        return {"description":description,"model":get_active_model()}
+    except HTTPException:
+        raise
+    except httpx.ConnectError as exc:
+        raise HTTPException(status_code=503, detail="Ollama er ikke tilgjengelig.") from exc
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail="Skjermanalysen feilet. Kontroller at modellen støtter bilder.") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Kunne ikke analysere skjermen: " + str(exc)[:200]) from exc
+
+
 @app.post("/api/agent/plan")
 async def create_agent_plan(request: AgentPlanRequest) -> dict:
     try:
